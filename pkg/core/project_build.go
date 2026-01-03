@@ -252,13 +252,23 @@ func (s *projectService) createToc(ctx context.Context, project *ent.Project, pr
 M:4/4
 L:1/4
 K:C
-W:{{TOC}}
+W:#{TOC_ENTRIES}
 `)
 		} else {
 			slog.Warn("using default template file", "path", defaultTemplateFile)
 		}
 	}
-	toctemplate := strings.Replace(string(toctemplateBytes), "W:{{TOC}}", tocabc, 1)
+	// Use only #{TOC_ENTRIES} syntax
+	toctemplate := string(toctemplateBytes)
+	toctemplate = strings.ReplaceAll(toctemplate, "W:#{TOC_ENTRIES}", tocabc)
+
+	// Log warning if old syntax is still used
+	if strings.Contains(toctemplate, "#{TOC}") || strings.Contains(toctemplate, "{{TOC}}") {
+		slog.Warn("deprecated TOC placeholder syntax detected in ABC template, please update to #{TOC_ENTRIES}")
+	}
+
+	toctemplate = strings.Replace(toctemplate, "#{PROJECT_SHORT_NAME}", project.ShortName, -1)
+	toctemplate = strings.Replace(toctemplate, "#{PROJECT_TITLE}", project.Title, -1)
 
 	tocSongFilename := "00_inhaltsverzeichnis.abc"
 	err = os.WriteFile(filepath.Join(outputDir, "abc", tocSongFilename), []byte(toctemplate), 0644)
@@ -395,11 +405,36 @@ func (s *projectService) generateHTMLTocContent(project *ent.Project, projectSon
 	}
 
 	// Replace placeholders in template
-	htmlContent := strings.Replace(templateContent, "{{TOC_ENTRIES}}", tocEntries.String(), 1)
-	htmlContent = strings.ReplaceAll(htmlContent, "{{PROJECT_TITLE}}", project.Title)
-	htmlContent = strings.ReplaceAll(htmlContent, "{{PROJECT_SHORT_NAME}}", project.ShortName)
+	slog.Debug("Replacing placeholders in TOC template",
+		"project_title", project.Title,
+		"project_short_name", project.ShortName,
+		"has_toc_entries", strings.Contains(templateContent, "#{TOC_ENTRIES}"),
+	)
+
+	htmlContent := strings.Replace(templateContent, "#{TOC_ENTRIES}", tocEntries.String(), 1)
+	htmlContent = strings.ReplaceAll(htmlContent, "#{PROJECT_TITLE}", project.Title)
+	htmlContent = strings.ReplaceAll(htmlContent, "#{PROJECT_SHORT_NAME}", project.ShortName)
+
+	// Debug log the final HTML content (first 200 chars to avoid huge logs)
+	slog.Debug("After placeholder replacement",
+		"html_start", safeSubstring(htmlContent, 0, 200),
+	)
 
 	return htmlContent
+}
+
+// safeSubstring returns a substring of s from start to end, handling out of bounds cases
+func safeSubstring(s string, start, end int) string {
+	if start < 0 {
+		start = 0
+	}
+	if end > len(s) {
+		end = len(s)
+	}
+	if start >= end {
+		return ""
+	}
+	return s[start:end]
 }
 
 // getHTMLTocTemplate returns the HTML template for table of contents
@@ -431,7 +466,7 @@ func (s *projectService) getBuiltInHTMLTocTemplate() string {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inhaltsverzeichnis - {{PROJECT_TITLE}}</title>
+    <title>Inhaltsverzeichnis - #{PROJECT_TITLE}</title>
     <style>
         @page {
             size: A4;
@@ -525,11 +560,12 @@ func (s *projectService) getBuiltInHTMLTocTemplate() string {
 </head>
 <body>
     <div class="header">
-        <h1>{{PROJECT_SHORT_NAME}} - {{PROJECT_TITLE}}</h1>
+        <h1>#{PROJECT_TITLE}</h1>
+        <h2>#{PROJECT_SHORT_NAME}</h2>
     </div>
     
     <div class="toc-entries">
-{{TOC_ENTRIES}}
+#{TOC_ENTRIES}
     </div>
 </body>
 </html>`
@@ -552,7 +588,8 @@ func (s *projectService) buildSong(ctx context.Context, abcFileDir, outputDir st
 	if err != nil {
 		return fmt.Errorf("failed to marshal project config: %w", err)
 	}
-	fc := bytes.ReplaceAll(projectConfigBytes, []byte("#{PREFIX}"), []byte(song.Edges.Project.ShortName))
+	fc := bytes.ReplaceAll(projectConfigBytes, []byte("#{PROJECT_SHORT_NAME}"), []byte(song.Edges.Project.ShortName))
+	fc = bytes.ReplaceAll(fc, []byte("#{PROJECT_TITLE}"), []byte(song.Edges.Project.Title))
 	fc = bytes.ReplaceAll(fc, []byte("#{the_index}"), []byte(fmt.Sprintf("%02d", songIndex)))
 	fc = bytes.ReplaceAll(fc, []byte("#{sampleId}"), []byte(projectSampleId))
 
@@ -741,6 +778,7 @@ func (s *projectService) getFolderPatterns(project *ent.Project) map[string]stri
 		"*_noten.pdf":  "noten",
 	}
 
+	// Override default folder patterns with project-specific ones
 	if configPatterns, ok := project.Config["folderPatterns"].(map[string]interface{}); ok {
 		folderPatterns = make(map[string]string)
 		for pattern, folder := range configPatterns {
