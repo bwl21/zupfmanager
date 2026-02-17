@@ -214,6 +214,17 @@ App.vue
 
 **Priorität:** Hoch
 
+### 4.7 Sticky Header
+
+**Ist-Zustand:** `AppHeader` scrollt mit dem Seiteninhalt nach oben weg. Bei langen Listen (Songs, Projekt-Songs, Build-History) ist die Navigation nicht mehr sichtbar, ohne nach oben zu scrollen.
+
+**Soll-Zustand:**
+- **Header fixieren:** `AppHeader.vue` von `bg-white shadow-sm` auf `sticky top-0 z-40 bg-white shadow-sm` umstellen.
+- **Content-Bereich anpassen:** Da der Header sticky ist, braucht `<main>` in `App.vue` kein zusätzliches Padding – `sticky` (im Gegensatz zu `fixed`) reserviert den Platz automatisch.
+- **Scroll-Schatten:** Optional: Schatten nur anzeigen, wenn gescrollt wird (z.B. per `@scroll`-Event oder `IntersectionObserver`), um im oberen Zustand einen flacheren Look zu behalten.
+
+**Priorität:** Mittel
+
 ---
 
 ## 5. Zusammenfassung der Top-Prioritäten
@@ -232,3 +243,4 @@ App.vue
 9. **Letztes Import-Ergebnis persistent anzeigen** mit Änderungs-Diff (4.3)
 10. **Fehlende Songs beim Import erkennen** und Alternativen zuweisen (4.4)
 11. **Projektliste beim Zuordnen filterbar/sortierbar** (4.5)
+12. **Sticky Header** – Navigation immer sichtbar (4.7)
