@@ -229,18 +229,40 @@ App.vue
 
 ## 5. Zusammenfassung der Top-Prioritäten
 
-### Bestehende technische Verbesserungen
-1. **Bestätigungsdialoge & Toast-Benachrichtigungen** – `alert()`/`confirm()` ersetzen
-2. **Breadcrumb-Navigation** – Bessere Orientierung auf Detail-Seiten
-3. **Fehlende Delete-Implementierung** in `ProjectDetailView` fertigstellen
-4. **Erfolgs-Feedback** nach Aktionen (Create, Update, Delete)
-5. **Responsive Layout** für `ProjectSongManager` verbessern
+### Priorität Hoch
 
-### Benutzerwünsche (neu)
-6. **Song-Liste als sortierbare/filterbare Tabelle** (4.6) – Zentrales UI-Element
-7. **Genre bearbeitbar** in Song und Projekt-Song (4.1)
-8. **Songs im Projekt sortierbar/filterbar** (4.2)
-9. **Letztes Import-Ergebnis persistent anzeigen** mit Änderungs-Diff (4.3)
-10. **Fehlende Songs beim Import erkennen** und Alternativen zuweisen (4.4)
-11. **Projektliste beim Zuordnen filterbar/sortierbar** (4.5)
-12. **Sticky Header** – Navigation immer sichtbar (4.7)
+| # | Thema | Quelle |
+|---|-------|--------|
+| 1 | **Sticky Header** – Navigation immer sichtbar | 4.7 |
+| 2 | **Breadcrumb-Navigation** – Orientierung auf Detail-Seiten | 2.1 |
+| 3 | **Bestätigungsdialoge & Toast-Komponenten** – `alert()`/`confirm()` ersetzen | 2.2 |
+| 4 | **Erfolgs-Feedback** – Toast nach Create/Update/Delete | 2.2 |
+| 5 | **Delete-Implementierung** in `ProjectDetailView` fertigstellen | 2.4 |
+| 6 | **Responsive Layout** für `ProjectSongManager` (zwei Zeilen) | 2.5 |
+| 7 | **Song-Liste als sortierbare/filterbare Tabelle** | 4.6 |
+| 8 | **Genre bearbeitbar** in Song und Projekt-Song | 4.1 |
+| 9 | **Songs im Projekt sortierbar/filterbar** | 4.2 |
+| 10 | **Letztes Import-Ergebnis persistent anzeigen** mit Änderungs-Diff | 4.3 |
+| 11 | **Fehlende Songs beim Import erkennen** und Alternativen zuweisen | 4.4 |
+| 12 | **Paginierung für Songs** | 2.3 |
+| 13 | **Drag-and-Drop File Upload** für Import | 2.6 |
+
+### Priorität Mittel
+
+| # | Thema | Quelle |
+|---|-------|--------|
+| 14 | Active-Link-Erkennung für Subrouten | 2.1 |
+| 15 | Globaler Loading-Indicator bei Seitenwechsel | 2.1 |
+| 16 | Benutzerfreundliche Fehlertexte | 2.2 |
+| 17 | Such-Filter standardmäßig alle Felder | 2.3 |
+| 18 | Sortierung in Song-Liste | 2.3 |
+| 19 | Song-Anzahl und Build-Status auf Projektkarte | 2.4 |
+| 20 | Doppelter `onMounted` in ImportView zusammenführen | 2.6 |
+| 21 | Fortschrittsbalken bei Verzeichnis-Import | 2.6 |
+| 22 | ABC-Verzeichnis automatisch vorbelegen | 2.7 |
+| 23 | Redundante Preview-Modals konsolidieren | 2.7 |
+| 24 | Keyboard-Accessibility für Modals (Escape, Focus-Trapping) | 2.8 |
+| 25 | Loading-Indicator vor Content / Skeleton-Loader | 2.9 |
+| 26 | TanStack Query für alle Datenabfragen vereinheitlichen | 3 |
+| 27 | Zentrales Fehler-Handling (Axios-Interceptor) | 3 |
+| 28 | Projektliste beim Zuordnen filterbar/sortierbar | 4.5 |
