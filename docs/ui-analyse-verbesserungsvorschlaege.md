@@ -210,7 +210,7 @@ App.vue
 - **Spalten-Sichtbarkeit:** Optional: Nutzer kann Spalten ein-/ausblenden.
 - **Toggle zwischen Tabelle und Card-Ansicht:** Für Nutzer, die die Card-Ansicht bevorzugen, einen View-Toggle (Tabelle/Cards) anbieten.
 
-**Umsetzungshinweis:** Eine Bibliothek wie [TanStack Table (vue-table)](https://tanstack.com/table/latest) bietet Sortierung, Filterung und Paginierung out-of-the-box und passt zum bereits verwendeten TanStack-Ökosystem.
+**Umsetzungshinweis:** Auf TanStack Table wird bewusst verzichtet – die Anforderungen (Sortierung, Filter, Paginierung) lassen sich mit plain Vue 3 (`computed`, `ref`, `.sort()`, `.filter()`, `.slice()`) einfach und ohne zusätzliche Abhängigkeit umsetzen. TanStack Table bringt eine steile Lernkurve und lohnt sich erst bei komplexen Szenarien (virtualisierte Zeilen bei 10.000+, Spalten-Resizing, Drag-Reorder), die hier nicht vorliegen.
 
 **Priorität:** Hoch
 
