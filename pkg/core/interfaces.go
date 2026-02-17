@@ -173,6 +173,7 @@ type GetPreviewPDFRequest struct {
 type SongService interface {
 	List(ctx context.Context) ([]*Song, error)
 	Get(ctx context.Context, id int) (*Song, error)
+	Update(ctx context.Context, id int, genre *string) (*Song, error)
 	Search(ctx context.Context, query string) ([]*Song, error)
 	SearchAdvanced(ctx context.Context, query string, options SearchOptions) ([]*Song, error)
 	Delete(ctx context.Context, id int) error

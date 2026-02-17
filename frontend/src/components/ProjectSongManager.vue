@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-6">
+  <div class="space-y-4">
     <!-- Header with Add Song Button -->
     <div class="flex justify-between items-center">
       <h3 class="text-lg font-medium text-gray-900">Songs in Project</h3>
@@ -32,106 +32,191 @@
       </div>
     </div>
 
-    <!-- Songs List -->
-    <div v-else-if="projectSongs.length > 0" class="bg-white shadow overflow-hidden sm:rounded-md">
-      <ul class="divide-y divide-gray-200">
-        <li v-for="projectSong in sortedProjectSongs" :key="projectSong.id" class="px-6 py-4">
-          <div class="flex items-center justify-between">
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2">
-                 <div class="flex-1">
-                   <p class="text-sm font-medium text-gray-900 truncate">
-                     {{ projectSong.song?.title || 'Unknown Song' }}
-                   </p>
-                   <p class="text-sm text-gray-500">
-                     {{ projectSong.song?.filename }}
-                   </p>
+    <!-- Songs Table -->
+    <template v-else-if="projectSongs.length > 0">
+      <!-- Sort/Filter toolbar -->
+      <div class="flex flex-wrap gap-3 items-center bg-white rounded-lg shadow px-4 py-3">
+        <div class="relative flex-1 min-w-[180px]">
+          <div class="absolute inset-y-0 left-0 pl-2 flex items-center pointer-events-none">
+            <svg class="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+          <input
+            v-model="filterText"
+            type="text"
+            placeholder="Songs filtern..."
+            class="block w-full pl-8 pr-3 py-1.5 text-sm border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500"
+          />
+        </div>
+        <select
+          v-model="sortBy"
+          class="text-sm border border-gray-300 rounded-md px-2 py-1.5 focus:ring-indigo-500 focus:border-indigo-500"
+        >
+          <option value="title">Titel</option>
+          <option value="difficulty">Schwierigkeit</option>
+          <option value="priority">Priorität</option>
+          <option value="genre">Genre</option>
+        </select>
+        <button
+          @click="toggleSortDir"
+          class="inline-flex items-center px-2 py-1.5 border border-gray-300 rounded-md text-sm text-gray-600 hover:bg-gray-50 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          :title="sortDir === 'asc' ? 'Aufsteigend' : 'Absteigend'"
+        >
+          {{ sortDir === 'asc' ? '↑' : '↓' }}
+        </button>
+        <select
+          v-model="difficultyFilter"
+          class="text-sm border border-gray-300 rounded-md px-2 py-1.5 focus:ring-indigo-500 focus:border-indigo-500"
+        >
+          <option value="">Alle Schwierigkeiten</option>
+          <option value="easy">easy</option>
+          <option value="medium">medium</option>
+          <option value="hard">hard</option>
+          <option value="expert">expert</option>
+        </select>
+      </div>
 
-                   <!-- Project Badges (excluding current project) -->
-                   <div v-if="getOtherProjects(projectSong.song?.projects).length > 0" class="flex flex-wrap gap-1 mt-1">
-                     <button
-                       v-for="project in getOtherProjects(projectSong.song?.projects)"
-                       :key="project.id"
-                       @click="navigateToProject(project.id)"
-                       class="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full bg-blue-100 text-blue-800 hover:bg-blue-200 transition-colors cursor-pointer"
-                       :title="`Go to project: ${project.title}`"
-                     >
-                       {{ project.short_name }}
-                     </button>
-                   </div>
-                 </div>
-
-                <!-- Difficulty Badge/Select -->
-                <div class="relative">
-                  <select
-                    :value="projectSong.difficulty"
-                    @change="updateDifficulty(projectSong, ($event.target as HTMLSelectElement).value)"
-                    :class="getDifficultyColor(projectSong.difficulty)"
-                    class="appearance-none px-2.5 py-0.5 rounded-full text-xs font-medium border-0 cursor-pointer hover:opacity-80 focus:ring-2 focus:ring-offset-1 focus:ring-blue-500 focus:outline-none"
-                  >
-                    <option value="easy">easy</option>
-                    <option value="medium">medium</option>
-                    <option value="hard">hard</option>
-                    <option value="expert">expert</option>
-                  </select>
+      <!-- Table -->
+      <div class="bg-white shadow overflow-x-auto sm:rounded-md">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50">
+            <tr>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Song</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden sm:table-cell">Genre</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Schwierigkeit</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Priorität</th>
+              <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Aktionen</th>
+            </tr>
+          </thead>
+          <tbody class="bg-white divide-y divide-gray-200">
+            <tr v-for="ps in filteredAndSortedSongs" :key="ps.id" class="hover:bg-gray-50">
+              <!-- Song: title, filename, project badges -->
+              <td class="px-4 py-3">
+                <div class="font-medium text-gray-900">{{ ps.song?.title || 'Unknown Song' }}</div>
+                <div class="text-sm text-gray-500">{{ ps.song?.filename }}</div>
+                <!-- Genre on mobile -->
+                <div class="sm:hidden mt-1 text-sm text-gray-500">
+                  <span class="text-gray-400">Genre:</span> {{ ps.song?.genre || '–' }}
                 </div>
-
-                <!-- Priority Badge/Select -->
-                <div class="relative">
-                  <select
-                    :value="projectSong.priority"
-                    @change="updatePriority(projectSong, parseInt(($event.target as HTMLSelectElement).value))"
-                    class="appearance-none px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 border-0 cursor-pointer hover:bg-blue-200 focus:ring-2 focus:ring-offset-1 focus:ring-blue-500 focus:outline-none"
-                  >
-                    <option value="1">1</option>
-                    <option value="2">2</option>
-                    <option value="3">3</option>
-                    <option value="4">4</option>
-                  </select>
-                </div>
-
-                <!-- Action Buttons -->
-                <div class="flex gap-4">
+                <div v-if="getOtherProjects(ps.song?.projects).length > 0" class="flex flex-wrap gap-1 mt-1">
                   <button
-                    @click="previewSong(projectSong)"
-                    class="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-1 focus:ring-offset-1 focus:ring-green-500 mr-3"
+                    v-for="proj in getOtherProjects(ps.song?.projects)"
+                    :key="proj.id"
+                    @click="navigateToProject(proj.id)"
+                    class="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full bg-blue-100 text-blue-800 hover:bg-blue-200 transition-colors cursor-pointer"
+                    :title="`Go to project: ${proj.title}`"
                   >
-                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 616 0z" />
+                    {{ proj.short_name }}
+                  </button>
+                </div>
+                <p v-if="ps.comment" class="mt-1 text-sm text-gray-500 italic">{{ ps.comment }}</p>
+              </td>
+
+              <!-- Genre (inline editable) -->
+              <td class="px-4 py-3 hidden sm:table-cell">
+                <template v-if="editingGenreId === ps.song_id">
+                  <input
+                    ref="genreInputRef"
+                    v-model="editingGenreValue"
+                    list="psm-genre-suggestions"
+                    class="w-full px-2 py-1 text-sm border border-blue-400 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    @blur="saveGenre(ps)"
+                    @keydown.enter="($event.target as HTMLInputElement).blur()"
+                    @keydown.escape="cancelEditGenre"
+                  />
+                </template>
+                <template v-else>
+                  <span
+                    @click="startEditGenre(ps)"
+                    class="inline-flex items-center gap-1 cursor-pointer px-2 py-1 rounded hover:bg-gray-100 transition-colors"
+                    title="Klicken zum Bearbeiten"
+                  >
+                    <span :class="ps.song?.genre ? 'text-gray-900' : 'text-gray-400 italic'">
+                      {{ ps.song?.genre || 'Kein Genre' }}
+                    </span>
+                    <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                    </svg>
+                  </span>
+                </template>
+              </td>
+
+              <!-- Difficulty -->
+              <td class="px-4 py-3">
+                <select
+                  :value="ps.difficulty"
+                  @change="updateDifficulty(ps, ($event.target as HTMLSelectElement).value)"
+                  :class="getDifficultyColor(ps.difficulty)"
+                  class="appearance-none px-2.5 py-0.5 rounded-full text-xs font-medium border-0 cursor-pointer hover:opacity-80 focus:ring-2 focus:ring-offset-1 focus:ring-blue-500 focus:outline-none"
+                >
+                  <option value="easy">easy</option>
+                  <option value="medium">medium</option>
+                  <option value="hard">hard</option>
+                  <option value="expert">expert</option>
+                </select>
+              </td>
+
+              <!-- Priority -->
+              <td class="px-4 py-3">
+                <select
+                  :value="ps.priority"
+                  @change="updatePriority(ps, parseInt(($event.target as HTMLSelectElement).value))"
+                  class="appearance-none px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 border-0 cursor-pointer hover:bg-blue-200 focus:ring-2 focus:ring-offset-1 focus:ring-blue-500 focus:outline-none"
+                >
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                </select>
+              </td>
+
+              <!-- Actions -->
+              <td class="px-4 py-3 text-right">
+                <div class="flex justify-end gap-2">
+                  <button
+                    @click="previewSong(ps)"
+                    class="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-1 focus:ring-offset-1 focus:ring-green-500"
+                    title="Preview"
+                  >
+                    <svg class="w-3 h-3 sm:mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                     </svg>
-                    Preview
+                    <span class="hidden sm:inline">Preview</span>
                   </button>
                   <button
-                    @click="editProjectSong(projectSong)"
-                    class="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-1 focus:ring-offset-1 focus:ring-blue-500 mr-3"
+                    @click="editProjectSong(ps)"
+                    class="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-1 focus:ring-offset-1 focus:ring-blue-500"
+                    title="Edit"
                   >
-                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="w-3 h-3 sm:mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                     </svg>
-                    Edit
+                    <span class="hidden sm:inline">Edit</span>
                   </button>
                   <button
-                    @click="removeProjectSong(projectSong)"
+                    @click="removeProjectSong(ps)"
                     class="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-1 focus:ring-offset-1 focus:ring-red-500"
+                    title="Remove"
                   >
-                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="w-3 h-3 sm:mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                     </svg>
-                    Remove
+                    <span class="hidden sm:inline">Remove</span>
                   </button>
                 </div>
-              </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
 
-              <!-- Comment -->
-              <p v-if="projectSong.comment" class="mt-2 text-sm text-gray-600">
-                {{ projectSong.comment }}
-              </p>
-            </div>
-          </div>
-        </li>
-      </ul>
-    </div>
+        <!-- Datalist for genre suggestions -->
+        <datalist id="psm-genre-suggestions">
+          <option v-for="genre in uniqueGenres" :key="genre" :value="genre" />
+        </datalist>
+      </div>
+    </template>
 
     <!-- Empty State -->
     <div v-else class="text-center py-12">
@@ -180,10 +265,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue'
-import { useRouter, RouterLink } from 'vue-router'
-import { projectSongApi, projectApi } from '@/services/api'
-import type { ProjectSongResponse, ProjectResponse, SongResponse } from '@/types/api'
+import { ref, onMounted, computed, nextTick } from 'vue'
+import { useRouter } from 'vue-router'
+import { projectSongApi, projectApi, songApi } from '@/services/api'
+import { useMutation } from '@tanstack/vue-query'
+import type { ProjectSongResponse, ProjectResponse } from '@/types/api'
 import { useToast, useConfirm } from '@/stores/toast'
 import AddSongModal from './AddSongModal.vue'
 import EditProjectSongModal from './EditProjectSongModal.vue'
@@ -209,15 +295,79 @@ const showPreviewModal = ref(false)
 const editingProjectSong = ref<ProjectSongResponse | null>(null)
 const previewingSong = ref<ProjectSongResponse | null>(null)
 
-// Computed property for sorted songs
-const sortedProjectSongs = computed(() => {
-  return [...projectSongs.value].sort((a, b) => {
-    const titleA = a.song?.title || 'Unknown Song'
-    const titleB = b.song?.title || 'Unknown Song'
-    return titleA.localeCompare(titleB, 'de', { sensitivity: 'base' })
-  })
+// Sort & Filter state
+const filterText = ref('')
+const sortBy = ref<'title' | 'difficulty' | 'priority' | 'genre'>('title')
+const sortDir = ref<'asc' | 'desc'>('asc')
+const difficultyFilter = ref('')
+
+// Inline genre editing state
+const editingGenreId = ref<number | null>(null)
+const editingGenreValue = ref('')
+const genreInputRef = ref<HTMLInputElement[] | null>(null)
+
+const toggleSortDir = () => {
+  sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
+}
+
+// Difficulty order for sorting
+const difficultyOrder: Record<string, number> = { easy: 0, medium: 1, hard: 2, expert: 3 }
+
+// Computed: unique genres for datalist
+const uniqueGenres = computed(() => {
+  const genres = projectSongs.value
+    .map(ps => ps.song?.genre)
+    .filter((g): g is string => !!g)
+  return [...new Set(genres)].sort()
 })
 
+// Computed: filtered and sorted songs
+const filteredAndSortedSongs = computed(() => {
+  let songs = [...projectSongs.value]
+
+  // Text filter (title + filename)
+  if (filterText.value) {
+    const q = filterText.value.toLowerCase()
+    songs = songs.filter(ps => {
+      const title = (ps.song?.title || '').toLowerCase()
+      const filename = (ps.song?.filename || '').toLowerCase()
+      return title.includes(q) || filename.includes(q)
+    })
+  }
+
+  // Difficulty filter
+  if (difficultyFilter.value) {
+    songs = songs.filter(ps => ps.difficulty === difficultyFilter.value)
+  }
+
+  // Sort
+  songs.sort((a, b) => {
+    let cmp = 0
+    switch (sortBy.value) {
+      case 'title': {
+        const tA = a.song?.title || ''
+        const tB = b.song?.title || ''
+        cmp = tA.localeCompare(tB, 'de', { sensitivity: 'base' })
+        break
+      }
+      case 'genre': {
+        const gA = a.song?.genre || ''
+        const gB = b.song?.genre || ''
+        cmp = gA.localeCompare(gB, 'de', { sensitivity: 'base' })
+        break
+      }
+      case 'difficulty':
+        cmp = (difficultyOrder[a.difficulty] ?? 99) - (difficultyOrder[b.difficulty] ?? 99)
+        break
+      case 'priority':
+        cmp = (a.priority ?? 0) - (b.priority ?? 0)
+        break
+    }
+    return sortDir.value === 'asc' ? cmp : -cmp
+  })
+
+  return songs
+})
 
 // Helper functions
 const getOtherProjects = (projects?: Array<{id: number, title: string, short_name: string}>) => {
@@ -226,16 +376,62 @@ const getOtherProjects = (projects?: Array<{id: number, title: string, short_nam
 }
 
 const navigateToProject = async (projectId: number) => {
-  console.log('Navigating to project:', projectId)
   try {
-    // Use replace instead of push to force navigation
     await router.replace(`/projects/${projectId}`)
-    console.log('Navigation completed')
-  } catch (error) {
-    console.error('Navigation failed:', error)
-    // Fallback to window.location
+  } catch (err) {
     window.location.href = `/projects/${projectId}`
   }
+}
+
+// Inline genre editing
+function startEditGenre(ps: ProjectSongResponse) {
+  if (!ps.song) return
+  editingGenreId.value = ps.song_id
+  editingGenreValue.value = ps.song.genre || ''
+  nextTick(() => {
+    if (genreInputRef.value && genreInputRef.value.length > 0) {
+      genreInputRef.value[0].focus()
+    }
+  })
+}
+
+function cancelEditGenre() {
+  editingGenreId.value = null
+  editingGenreValue.value = ''
+}
+
+// Genre update mutation
+const { mutate: updateGenreMutation } = useMutation({
+  mutationFn: ({ id, genre }: { id: number; genre: string }) =>
+    songApi.update(id, { genre }),
+  onSuccess: (_data, variables) => {
+    // Update local state so we don't need to reload
+    const ps = projectSongs.value.find(p => p.song_id === variables.id)
+    if (ps?.song) {
+      ps.song.genre = variables.genre
+    }
+    toast.success('Genre wurde aktualisiert.')
+  },
+  onError: (error: any) => {
+    toast.error(error.response?.data?.message || error.message || 'Fehler beim Aktualisieren des Genres')
+  },
+  onSettled: () => {
+    editingGenreId.value = null
+    editingGenreValue.value = ''
+  }
+})
+
+function saveGenre(ps: ProjectSongResponse) {
+  if (editingGenreId.value !== ps.song_id) return
+  const newGenre = editingGenreValue.value.trim()
+
+  // Skip if unchanged
+  if ((ps.song?.genre || '') === newGenre) {
+    cancelEditGenre()
+    return
+  }
+
+  updateGenreMutation({ id: ps.song_id, genre: newGenre })
 }
 
 // Methods
@@ -245,7 +441,6 @@ const loadProjectSongs = async () => {
 
   try {
     const response = await projectSongApi.list(props.projectId)
-    // The backend now includes project associations directly in the response
     projectSongs.value = response.project_songs
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Failed to load project songs'
@@ -261,7 +456,6 @@ const loadProject = async () => {
     console.error('Failed to load project:', err)
   }
 }
-
 
 const previewSong = (projectSong: ProjectSongResponse) => {
   previewingSong.value = projectSong
@@ -287,7 +481,7 @@ const removeProjectSong = async (projectSong: ProjectSongResponse) => {
 
   try {
     await projectSongApi.remove(props.projectId, projectSong.song_id)
-    await loadProjectSongs() // Reload the list
+    await loadProjectSongs()
     toast.success(`"${projectSong.song?.title}" wurde entfernt.`)
   } catch (err) {
     toast.error('Song konnte nicht entfernt werden.')
@@ -296,13 +490,13 @@ const removeProjectSong = async (projectSong: ProjectSongResponse) => {
 
 const handleSongAdded = () => {
   showAddSongModal.value = false
-  loadProjectSongs() // Reload the list
+  loadProjectSongs()
 }
 
 const handleSongUpdated = () => {
   showEditModal.value = false
   editingProjectSong.value = null
-  loadProjectSongs() // Reload the list
+  loadProjectSongs()
 }
 
 const handlePreviewClose = () => {
@@ -317,7 +511,6 @@ const updateDifficulty = async (projectSong: ProjectSongResponse, newDifficulty:
       priority: projectSong.priority,
       comment: projectSong.comment
     })
-    // Update local state
     projectSong.difficulty = newDifficulty
   } catch (err) {
     console.error('Failed to update difficulty:', err)
@@ -327,7 +520,7 @@ const updateDifficulty = async (projectSong: ProjectSongResponse, newDifficulty:
 
 const updatePriority = async (projectSong: ProjectSongResponse, newPriority: number) => {
   if (isNaN(newPriority) || newPriority < 1 || newPriority > 4) {
-    return // Invalid input, don't update
+    return
   }
 
   try {
@@ -336,7 +529,6 @@ const updatePriority = async (projectSong: ProjectSongResponse, newPriority: num
       priority: newPriority,
       comment: projectSong.comment
     })
-    // Update local state
     projectSong.priority = newPriority
   } catch (err) {
     console.error('Failed to update priority:', err)

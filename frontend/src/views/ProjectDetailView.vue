@@ -1,17 +1,6 @@
 <template>
   <div class="space-y-6">
-    <!-- Back Button -->
-    <div>
-      <button
-        @click="$router.back()"
-        class="flex items-center text-gray-600 hover:text-gray-900 transition-colors"
-      >
-        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-        </svg>
-        Back to Projects
-      </button>
-    </div>
+    <BreadcrumbNav />
 
     <!-- Project Details -->
     <div v-if="data" class="bg-white rounded-lg shadow">
@@ -152,13 +141,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
-import { useRoute, useRouter, RouterLink } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { projectApi } from '@/services/api'
 import type { ProjectResponse } from '@/types/api'
 import ProjectSongManager from '@/components/ProjectSongManager.vue'
 import ProjectBuildManager from '@/components/ProjectBuildManager.vue'
 import ProjectConfigModal from '@/components/ProjectConfigModal.vue'
 import EditProjectModal from '@/components/EditProjectModal.vue'
+import BreadcrumbNav from '@/components/Layout/BreadcrumbNav.vue'
 import { useToast } from '@/stores/toast'
 import { useConfirm } from '@/stores/toast'
 

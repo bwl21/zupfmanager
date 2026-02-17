@@ -218,3 +218,8 @@ type BuildDefaultsResponse struct {
 type UpdateAbcFileDirRequest struct {
 	AbcFileDir string `json:"abc_file_dir" binding:"required" example:"/path/to/abc/files"`
 } // @name UpdateAbcFileDirRequest
+
+// UpdateSongRequest represents a request to update a song
+type UpdateSongRequest struct {
+	Genre *string `json:"genre" example:"Hymn"`
+} // @name UpdateSongRequest

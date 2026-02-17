@@ -169,6 +169,15 @@ func (s *songService) SearchAdvanced(ctx context.Context, query string, options 
 	return songs, nil
 }
 
+// Update updates a song's fields
+func (s *songService) Update(ctx context.Context, id int, genre *string) (*Song, error) {
+	entSong, err := s.db.Song.UpdateOneID(id).SetNillableGenre(genre).Save(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to update song: %w", err)
+	}
+	return SongFromEnt(entSong), nil
+}
+
 // Delete removes a song from the database
 func (s *songService) Delete(ctx context.Context, id int) error {
 	// Check if song exists

@@ -128,6 +128,67 @@ func (h *SongHandler) DeleteSong(c *gin.Context) {
 	})
 }
 
+// UpdateSong updates a song by ID
+// @Summary Update a song
+// @Description Update a song's fields (e.g. genre)
+// @Tags songs
+// @Accept json
+// @Produce json
+// @Param id path int true "Song ID"
+// @Param request body models.UpdateSongRequest true "Update song request"
+// @Success 200 {object} models.SongResponse
+// @Failure 400 {object} models.ErrorResponse
+// @Failure 404 {object} models.ErrorResponse
+// @Failure 500 {object} models.ErrorResponse
+// @Router /api/v1/songs/{id} [put]
+func (h *SongHandler) UpdateSong(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, models.ErrorResponse{
+			Error:   "invalid song ID",
+			Message: "song ID must be a number",
+		})
+		return
+	}
+
+	var request models.UpdateSongRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, models.ErrorResponse{
+			Error:   "invalid request body",
+			Message: err.Error(),
+		})
+		return
+	}
+
+	song, err := h.services.Song.Update(c.Request.Context(), id, request.Genre)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			c.JSON(http.StatusNotFound, models.ErrorResponse{
+				Error:   "song not found",
+				Message: err.Error(),
+			})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, models.ErrorResponse{
+			Error:   "failed to update song",
+			Message: err.Error(),
+		})
+		return
+	}
+
+	response := models.SongResponse{
+		ID:        song.ID,
+		Title:     song.Title,
+		Filename:  song.Filename,
+		Genre:     song.Genre,
+		Copyright: song.Copyright,
+		Tocinfo:   song.Tocinfo,
+	}
+
+	c.JSON(http.StatusOK, response)
+}
+
 // GeneratePreview generates preview PDFs for a song
 // @Summary Generate preview PDFs
 // @Description Generate preview PDFs for a specific song

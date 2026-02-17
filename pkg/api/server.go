@@ -153,6 +153,7 @@ func (s *Server) RegisterRoutes() {
 		{
 			songs.GET("", s.songHandler.ListSongs)
 			songs.GET("/:id", s.songHandler.GetSong)
+			songs.PUT("/:id", s.songHandler.UpdateSong)
 			songs.GET("/search", s.songHandler.SearchSongs)
 			songs.DELETE("/:id", s.songHandler.DeleteSong)
 			

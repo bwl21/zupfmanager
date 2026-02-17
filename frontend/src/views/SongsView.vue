@@ -6,11 +6,12 @@
       <p class="mt-2 text-gray-600">Browse and search your ABC notation files</p>
     </div>
 
-    <!-- Search Bar -->
+    <!-- Search + Genre Filter Row -->
     <div class="bg-white rounded-lg shadow p-6">
       <div class="flex flex-col md:flex-row gap-4">
+        <!-- Search Input -->
         <div class="flex-1">
-          <label for="search" class="sr-only">Search songs</label>
+          <label for="search" class="sr-only">Songs suchen</label>
           <div class="relative">
             <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -21,12 +22,14 @@
               id="search"
               v-model="searchQuery"
               type="text"
-              placeholder="Search songs by title, filename, or genre..."
+              placeholder="Songs suchen nach Titel, Dateiname oder Genre..."
               class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
               @input="debouncedSearch"
             />
           </div>
         </div>
+
+        <!-- Search Field Toggles -->
         <div class="flex gap-2">
           <button
             @click="searchOptions.title = !searchOptions.title"
@@ -37,7 +40,7 @@
                 : 'bg-gray-100 text-gray-700 border border-gray-200 hover:bg-gray-200'
             ]"
           >
-            Title
+            Titel
           </button>
           <button
             @click="searchOptions.filename = !searchOptions.filename"
@@ -48,7 +51,7 @@
                 : 'bg-gray-100 text-gray-700 border border-gray-200 hover:bg-gray-200'
             ]"
           >
-            Filename
+            Dateiname
           </button>
           <button
             @click="searchOptions.genre = !searchOptions.genre"
@@ -62,106 +65,189 @@
             Genre
           </button>
         </div>
+
+        <!-- Genre Filter Dropdown -->
+        <div>
+          <select
+            v-model="genreFilter"
+            class="block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-sm"
+          >
+            <option value="">Alle Genres</option>
+            <option v-for="genre in uniqueGenres" :key="genre" :value="genre">{{ genre }}</option>
+          </select>
+        </div>
       </div>
+
       <div v-if="searchQuery" class="mt-4 flex items-center justify-between">
         <p class="text-sm text-gray-600">
-          {{ isSearching ? 'Searching...' : `Found ${searchResults?.count || 0} songs` }}
+          {{ isSearching ? 'Suche...' : `${searchResults?.count || 0} Songs gefunden` }}
         </p>
         <button
           @click="clearSearch"
           class="text-sm text-blue-600 hover:text-blue-500 font-medium"
         >
-          Clear search
+          Suche zurücksetzen
         </button>
       </div>
     </div>
 
-    <!-- Songs List -->
-    <div class="bg-white rounded-lg shadow">
+    <!-- Songs Table -->
+    <div class="bg-white rounded-lg shadow overflow-hidden">
       <div class="px-6 py-4 border-b border-gray-200">
         <h2 class="text-lg font-medium text-gray-900">
-          {{ searchQuery ? 'Search Results' : 'All Songs' }}
+          {{ searchQuery ? 'Suchergebnisse' : 'Alle Songs' }}
           <span class="text-sm font-normal text-gray-500 ml-2">
-            ({{ displayedSongs?.count || 0 }} songs)
+            ({{ sortedAndFilteredSongs.length }} Songs)
           </span>
         </h2>
       </div>
 
-      <!-- Songs Grid -->
-      <div v-if="displayedSongs?.songs.length" class="p-6">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div
-            v-for="song in displayedSongs.songs"
-            :key="song.id"
-            class="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer"
-            @click="$router.push(`/songs/${song.id}`)"
-          >
-            <div class="flex items-start justify-between mb-2">
-              <h3 class="font-semibold text-gray-900 truncate">{{ song.title }}</h3>
-              <svg class="w-5 h-5 text-gray-400 flex-shrink-0 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
-              </svg>
-            </div>
-            <p class="text-sm text-gray-600 mb-1">{{ song.filename }}</p>
-
-            <!-- Project Badges -->
-            <div v-if="song.projects && song.projects.length > 0" class="flex flex-wrap gap-1 mb-2">
-              <button
-                v-for="project in song.projects"
-                :key="project.id"
-                @click.stop="$router.push(`/projects/${project.id}`)"
-                class="inline-flex items-center px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-800 hover:bg-blue-200 transition-colors cursor-pointer"
-                :title="`Go to project: ${project.title}`"
+      <div v-if="sortedAndFilteredSongs.length" class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50">
+            <tr>
+              <th
+                @click="toggleSort('title')"
+                class="cursor-pointer px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hover:bg-gray-100 select-none"
               >
-                {{ project.short_name }}
-              </button>
-            </div>
-
-            <div class="flex items-center justify-between text-xs text-gray-500">
-              <span v-if="song.genre" class="bg-gray-100 px-2 py-1 rounded">{{ song.genre }}</span>
-              <span v-else class="bg-gray-100 px-2 py-1 rounded">No genre</span>
-              <span>ID: {{ song.id }}</span>
-            </div>
-            <div v-if="song.copyright || song.tocinfo" class="mt-2 text-xs text-gray-500">
-              <p v-if="song.copyright" class="truncate">© {{ song.copyright }}</p>
-              <p v-if="song.tocinfo" class="truncate">{{ song.tocinfo }}</p>
-            </div>
-
-            <!-- Action Buttons -->
-            <div class="mt-3 flex justify-end gap-2">
-              <button
-                @click.stop="deleteSong(song)"
-                :disabled="(song.projects && song.projects.length > 0) || isDeleting"
-                class="inline-flex items-center px-2 py-1 text-xs font-medium rounded text-red-600 hover:text-red-800 hover:bg-red-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                :title="song.projects && song.projects.length > 0 ? 'Cannot delete: song is used in projects' : 'Delete song'"
+                <span class="inline-flex items-center gap-1">
+                  Titel
+                  <span v-if="sortColumn === 'title'" class="text-blue-600">{{ sortDirection === 'asc' ? '↑' : '↓' }}</span>
+                </span>
+              </th>
+              <th
+                @click="toggleSort('filename')"
+                class="cursor-pointer px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hover:bg-gray-100 select-none"
               >
-                <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
+                <span class="inline-flex items-center gap-1">
+                  Dateiname
+                  <span v-if="sortColumn === 'filename'" class="text-blue-600">{{ sortDirection === 'asc' ? '↑' : '↓' }}</span>
+                </span>
+              </th>
+              <th
+                @click="toggleSort('genre')"
+                class="cursor-pointer px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hover:bg-gray-100 select-none"
+              >
+                <span class="inline-flex items-center gap-1">
+                  Genre
+                  <span v-if="sortColumn === 'genre'" class="text-blue-600">{{ sortDirection === 'asc' ? '↑' : '↓' }}</span>
+                </span>
+              </th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Projekte
+              </th>
+              <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Aktionen
+              </th>
+            </tr>
+          </thead>
+          <tbody class="bg-white divide-y divide-gray-200">
+            <tr
+              v-for="song in sortedAndFilteredSongs"
+              :key="song.id"
+              class="hover:bg-gray-50 transition-colors"
+            >
+              <!-- Title -->
+              <td class="px-6 py-4 whitespace-nowrap">
+                <RouterLink
+                  :to="`/songs/${song.id}`"
+                  class="text-sm font-medium text-blue-600 hover:text-blue-800 hover:underline"
+                >
+                  {{ song.title }}
+                </RouterLink>
+              </td>
+
+              <!-- Filename -->
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                {{ song.filename }}
+              </td>
+
+              <!-- Genre (inline-editable) -->
+              <td class="px-6 py-4 whitespace-nowrap text-sm" @click.stop>
+                <template v-if="editingGenreId === song.id">
+                  <input
+                    ref="genreInputRef"
+                    v-model="editingGenreValue"
+                    list="genre-suggestions"
+                    class="w-full px-2 py-1 text-sm border border-blue-400 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    @blur="saveGenre(song.id)"
+                    @keydown.enter="($event.target as HTMLInputElement).blur()"
+                    @keydown.escape="cancelEditGenre"
+                  />
+                </template>
+                <template v-else>
+                  <span
+                    @click="startEditGenre(song)"
+                    class="inline-flex items-center gap-1 cursor-pointer px-2 py-1 rounded hover:bg-gray-100 transition-colors"
+                    :title="'Klicken zum Bearbeiten'"
+                  >
+                    <span :class="song.genre ? 'text-gray-900' : 'text-gray-400 italic'">
+                      {{ song.genre || 'Kein Genre' }}
+                    </span>
+                    <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                    </svg>
+                  </span>
+                </template>
+              </td>
+
+              <!-- Projekte -->
+              <td class="px-6 py-4 whitespace-nowrap">
+                <div v-if="song.projects && song.projects.length > 0" class="flex flex-wrap gap-1">
+                  <RouterLink
+                    v-for="project in song.projects"
+                    :key="project.id"
+                    :to="`/projects/${project.id}`"
+                    class="inline-flex items-center px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-800 hover:bg-blue-200 transition-colors"
+                    :title="`Zum Projekt: ${project.title}`"
+                  >
+                    {{ project.short_name }}
+                  </RouterLink>
+                </div>
+                <span v-else class="text-xs text-gray-400">—</span>
+              </td>
+
+              <!-- Aktionen -->
+              <td class="px-6 py-4 whitespace-nowrap text-right">
+                <button
+                  @click="deleteSong(song)"
+                  :disabled="(song.projects && song.projects.length > 0) || isDeleting"
+                  class="inline-flex items-center px-2 py-1 text-xs font-medium rounded text-red-600 hover:text-red-800 hover:bg-red-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  :title="song.projects && song.projects.length > 0 ? 'Löschen nicht möglich: Song wird in Projekten verwendet' : 'Song löschen'"
+                >
+                  <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                  Löschen
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
+      <!-- Datalist for genre suggestions -->
+      <datalist id="genre-suggestions">
+        <option v-for="genre in uniqueGenres" :key="genre" :value="genre" />
+      </datalist>
+
       <!-- Empty State -->
-      <div v-else-if="!isLoading && !isSearching" class="text-center py-12">
+      <div v-if="!sortedAndFilteredSongs.length && !isLoading && !isSearching" class="text-center py-12">
         <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
         </svg>
         <h3 class="mt-2 text-sm font-medium text-gray-900">
-          {{ searchQuery ? 'No songs found' : 'No songs available' }}
+          {{ searchQuery ? 'Keine Songs gefunden' : 'Keine Songs vorhanden' }}
         </h3>
         <p class="mt-1 text-sm text-gray-500">
-          {{ searchQuery ? 'Try adjusting your search terms or filters.' : 'Import some ABC files to get started.' }}
+          {{ searchQuery ? 'Versuche andere Suchbegriffe oder Filter.' : 'Importiere ABC-Dateien um zu starten.' }}
         </p>
-        <div v-if="!searchQuery" class="mt-6">
+        <div v-if="!searchQuery && !genreFilter" class="mt-6">
           <RouterLink
             to="/import"
             class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"
           >
-            Import Songs
+            Songs importieren
           </RouterLink>
         </div>
       </div>
@@ -169,7 +255,7 @@
       <!-- Loading State -->
       <div v-if="isLoading || isSearching" class="text-center py-12">
         <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-        <p class="mt-2 text-gray-600">{{ isSearching ? 'Searching songs...' : 'Loading songs...' }}</p>
+        <p class="mt-2 text-gray-600">{{ isSearching ? 'Songs werden gesucht...' : 'Songs werden geladen...' }}</p>
       </div>
 
       <!-- Error State -->
@@ -180,7 +266,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             <div class="ml-3">
-              <h3 class="text-sm font-medium text-red-800">Error loading songs</h3>
+              <h3 class="text-sm font-medium text-red-800">Fehler beim Laden der Songs</h3>
               <p class="mt-2 text-sm text-red-700">{{ (error || searchError)?.message }}</p>
             </div>
           </div>
@@ -191,10 +277,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, nextTick } from 'vue'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import { RouterLink } from 'vue-router'
-import { songApi, projectApi } from '@/services/api'
+import { songApi } from '@/services/api'
 import { useToast, useConfirm } from '@/stores/toast'
 import { useDebounceFn } from '@vueuse/core'
 import type { SongResponse } from '@/types/api'
@@ -211,6 +297,18 @@ const searchOptions = reactive({
   genre: false
 })
 
+// Sort state
+const sortColumn = ref<string>('title')
+const sortDirection = ref<'asc' | 'desc'>('asc')
+
+// Genre filter
+const genreFilter = ref<string>('')
+
+// Inline genre editing
+const editingGenreId = ref<number | null>(null)
+const editingGenreValue = ref('')
+const genreInputRef = ref<HTMLInputElement[] | null>(null)
+
 // Fetch all songs
 const { data: allSongs, isLoading, error } = useQuery({
   queryKey: ['songs'],
@@ -224,41 +322,119 @@ const { data: searchResults, isLoading: isSearching, error: searchError } = useQ
   enabled: computed(() => searchQuery.value.length > 0)
 })
 
-
-// Display songs directly from API responses (now include project info)
+// Display songs directly from API responses
 const displayedSongs = computed(() => {
   return searchQuery.value ? searchResults.value : allSongs.value
 })
 
+// Unique genres from displayed songs
+const uniqueGenres = computed(() => {
+  const songs = displayedSongs.value?.songs || []
+  const genres = songs
+    .map(s => s.genre)
+    .filter((g): g is string => !!g)
+  return [...new Set(genres)].sort()
+})
+
+// Sorted and filtered songs
+const sortedAndFilteredSongs = computed(() => {
+  let songs = displayedSongs.value?.songs || []
+
+  // Filter by genre
+  if (genreFilter.value) {
+    songs = songs.filter(s => s.genre === genreFilter.value)
+  }
+
+  // Sort
+  const col = sortColumn.value
+  const dir = sortDirection.value === 'asc' ? 1 : -1
+
+  return [...songs].sort((a, b) => {
+    const aVal = (a[col as keyof SongResponse] as string || '').toString().toLowerCase()
+    const bVal = (b[col as keyof SongResponse] as string || '').toString().toLowerCase()
+    return aVal.localeCompare(bVal) * dir
+  })
+})
+
+function toggleSort(column: string) {
+  if (sortColumn.value === column) {
+    sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortColumn.value = column
+    sortDirection.value = 'asc'
+  }
+}
+
 // Debounced search function
 const debouncedSearch = useDebounceFn(() => {
   // The query will automatically refetch due to reactive dependencies
-  // Project info will be loaded by the searchResults watcher
 }, 300)
 
 function clearSearch() {
   searchQuery.value = ''
-  // Project info will be loaded by the allSongs watcher
+}
+
+// Inline genre editing
+function startEditGenre(song: SongResponse) {
+  editingGenreId.value = song.id
+  editingGenreValue.value = song.genre || ''
+  nextTick(() => {
+    if (genreInputRef.value && genreInputRef.value.length > 0) {
+      genreInputRef.value[0].focus()
+    }
+  })
+}
+
+function cancelEditGenre() {
+  editingGenreId.value = null
+  editingGenreValue.value = ''
+}
+
+// Genre update mutation
+const { mutate: updateGenreMutation } = useMutation({
+  mutationFn: ({ id, genre }: { id: number; genre: string }) =>
+    songApi.update(id, { genre }),
+  onSuccess: () => {
+    queryClient.invalidateQueries({ queryKey: ['songs'] })
+    toast.success('Genre wurde aktualisiert.')
+  },
+  onError: (error: any) => {
+    toast.error(error.response?.data?.message || error.message || 'Fehler beim Aktualisieren des Genres')
+  },
+  onSettled: () => {
+    editingGenreId.value = null
+    editingGenreValue.value = ''
+  }
+})
+
+function saveGenre(songId: number) {
+  if (editingGenreId.value !== songId) return
+  const song = displayedSongs.value?.songs.find(s => s.id === songId)
+  const newGenre = editingGenreValue.value.trim()
+
+  // Skip if unchanged
+  if (song && (song.genre || '') === newGenre) {
+    cancelEditGenre()
+    return
+  }
+
+  updateGenreMutation({ id: songId, genre: newGenre })
 }
 
 // Delete song mutation
 const { mutate: deleteSongMutation, isPending: isDeleting } = useMutation({
   mutationFn: songApi.delete,
-  onSuccess: (_, songId) => {
-    // Invalidate all songs-related queries to refresh the list
+  onSuccess: () => {
     queryClient.invalidateQueries({ queryKey: ['songs'] })
-    queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] === 'songs' })
-
-    // Show success message
     toast.success('Song wurde gelöscht.')
   },
   onError: (error: any) => {
-    let errorMessage = 'Failed to delete song'
+    let errorMessage = 'Fehler beim Löschen des Songs'
 
     if (error.response?.status === 409) {
-      errorMessage = error.response.data.message || 'Song is used in projects and cannot be deleted'
+      errorMessage = error.response.data.message || 'Song wird in Projekten verwendet und kann nicht gelöscht werden'
     } else if (error.response?.status === 404) {
-      errorMessage = 'Song not found'
+      errorMessage = 'Song nicht gefunden'
     } else if (error.response?.data?.message) {
       errorMessage = error.response.data.message
     } else if (error.message) {
@@ -271,14 +447,12 @@ const { mutate: deleteSongMutation, isPending: isDeleting } = useMutation({
 
 // Delete song function with confirmation
 async function deleteSong(song: SongResponse) {
-  // Double-check project associations
   if (song.projects && song.projects.length > 0) {
     const projectNames = song.projects.map(p => p.title).join(', ')
     toast.warning(`Song "${song.title}" kann nicht gelöscht werden, da es in folgenden Projekten verwendet wird: ${projectNames}. Entferne den Song zuerst aus allen Projekten.`)
     return
   }
 
-  // Confirmation dialog
   const confirmed = await confirm({
     title: 'Song löschen',
     message: `Möchtest du den Song "${song.title}" wirklich löschen?\n\nDateiname: ${song.filename}\nID: ${song.id}\n\nDiese Aktion kann nicht rückgängig gemacht werden.`,
