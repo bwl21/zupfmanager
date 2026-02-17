@@ -151,16 +151,22 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useQuery } from '@tanstack/vue-query'
-import { useRoute, RouterLink } from 'vue-router'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
+import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { projectApi } from '@/services/api'
 import type { ProjectResponse } from '@/types/api'
 import ProjectSongManager from '@/components/ProjectSongManager.vue'
 import ProjectBuildManager from '@/components/ProjectBuildManager.vue'
 import ProjectConfigModal from '@/components/ProjectConfigModal.vue'
 import EditProjectModal from '@/components/EditProjectModal.vue'
+import { useToast } from '@/stores/toast'
+import { useConfirm } from '@/stores/toast'
 
 const route = useRoute()
+const router = useRouter()
+const queryClient = useQueryClient()
+const toast = useToast()
+const { confirm } = useConfirm()
 const projectId = parseInt(route.params.id as string)
 
 // State
@@ -174,29 +180,47 @@ const { data, isLoading, error, refetch } = useQuery({
   enabled: !!projectId
 })
 
+// Delete mutation
+const { mutate: deleteProjectMutation } = useMutation({
+  mutationFn: () => projectApi.delete(projectId),
+  onSuccess: () => {
+    queryClient.invalidateQueries({ queryKey: ['projects'] })
+    toast.success(`Projekt "${data.value?.title}" wurde gelöscht.`)
+    router.push('/projects')
+  },
+  onError: (err: any) => {
+    toast.error(err.message || 'Projekt konnte nicht gelöscht werden.')
+  }
+})
+
 // Methods
-const confirmDelete = () => {
-  if (confirm('Are you sure you want to delete this project? This action cannot be undone.')) {
-    // TODO: Implement project deletion
-    console.log('Delete project:', projectId)
+const confirmDelete = async () => {
+  const confirmed = await confirm({
+    title: 'Projekt löschen',
+    message: `Sind Sie sicher, dass Sie das Projekt "${data.value?.title}" löschen möchten?\n\nDiese Aktion kann nicht rückgängig gemacht werden.`,
+    confirmText: 'Löschen',
+    cancelText: 'Abbrechen',
+    variant: 'danger'
+  })
+  if (confirmed) {
+    deleteProjectMutation()
   }
 }
 
 const handleConfigUpdated = (updatedProject: ProjectResponse) => {
-  // Update the data directly and also refetch to ensure consistency
   if (data.value) {
     data.value.config = updatedProject.config
   }
   refetch()
+  toast.success('Konfiguration aktualisiert.')
 }
 
 const openEditModal = () => {
-  console.log('Opening edit modal')
   showEditModal.value = true
 }
 
 const handleProjectUpdated = (updatedProject: ProjectResponse) => {
-  // Refetch the project data to update the UI
   refetch()
+  toast.success('Projekt aktualisiert.')
 }
 </script>

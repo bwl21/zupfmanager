@@ -27,12 +27,12 @@
           <label class="block text-sm font-medium text-gray-700 mb-2">
             Select Project
           </label>
-          
+
           <!-- Loading -->
           <div v-if="isLoadingProjects" class="flex justify-center py-4">
             <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-indigo-600"></div>
           </div>
-          
+
           <!-- Projects List -->
           <div v-else-if="availableProjects.length > 0" class="max-h-60 overflow-y-auto border border-gray-200 rounded-md">
             <div
@@ -57,7 +57,7 @@
               </div>
             </div>
           </div>
-          
+
           <!-- No Projects -->
           <div v-else class="text-center py-4 text-gray-500">
             No projects found
@@ -67,7 +67,7 @@
         <!-- Song Configuration -->
         <div v-if="selectedProject" class="mt-6 space-y-4 p-4 bg-gray-50 rounded-md">
           <h4 class="text-sm font-medium text-gray-900">Song Configuration</h4>
-          
+
           <!-- Difficulty -->
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">
@@ -83,7 +83,7 @@
               <option value="expert">Expert</option>
             </select>
           </div>
-          
+
           <!-- Priority -->
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">
@@ -99,7 +99,7 @@
               <option :value="4">4 - Low</option>
             </select>
           </div>
-          
+
           <!-- Comment -->
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">
@@ -140,6 +140,7 @@
 import { ref, onMounted } from 'vue'
 import { projectApi, projectSongApi } from '@/services/api'
 import type { SongResponse, ProjectResponse, AddSongToProjectRequest } from '@/types/api'
+import { useToast } from '@/stores/toast'
 
 interface Props {
   song: SongResponse
@@ -150,6 +151,8 @@ const emit = defineEmits<{
   close: []
   added: []
 }>()
+
+const toast = useToast()
 
 // State
 const availableProjects = ref<ProjectResponse[]>([])
@@ -182,7 +185,7 @@ const selectProject = (project: ProjectResponse) => {
 
 const addSongToProject = async () => {
   if (!selectedProject.value) return
-  
+
   isAdding.value = true
   try {
     await projectSongApi.add(selectedProject.value.id, props.song.id, {
@@ -192,7 +195,7 @@ const addSongToProject = async () => {
     })
     emit('added')
   } catch (err) {
-    alert('Failed to add song to project')
+    toast.error('Song konnte nicht zum Projekt hinzugefügt werden.')
     console.error('Failed to add song:', err)
   } finally {
     isAdding.value = false

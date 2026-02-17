@@ -147,13 +147,13 @@
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
                 </svg>
                 <p class="text-orange-700">
-                  <strong>Path may be incomplete:</strong> Please ensure you enter the complete absolute path 
+                  <strong>Path may be incomplete:</strong> Please ensure you enter the complete absolute path
                   (e.g., <code class="bg-orange-100 px-1 rounded">/home/user/music/abc</code> or <code class="bg-orange-100 px-1 rounded">C:\Users\User\Music\ABC</code>).
                 </p>
               </div>
             </div>
           </div>
-          
+
           <div>
             <input
               id="default_config"
@@ -182,7 +182,7 @@
             </button>
           </div>
         </form>
-        
+
       </div>
     </div>
   </div>
@@ -193,8 +193,11 @@ import { ref, reactive } from 'vue'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import { projectApi } from '@/services/api'
 import type { ProjectResponse, CreateProjectRequest, UpdateProjectRequest } from '@/types/api'
+import { useToast, useConfirm } from '@/stores/toast'
 
 const queryClient = useQueryClient()
+const toast = useToast()
+const { confirm } = useConfirm()
 
 // Fetch projects
 const { data, isLoading, error } = useQuery({
@@ -223,6 +226,7 @@ const { mutate: createProject, isPending: isCreating } = useMutation({
     queryClient.invalidateQueries({ queryKey: ['projects'] })
     showCreateModal.value = false
     resetForm()
+    toast.success('Projekt erfolgreich erstellt.')
   }
 })
 
@@ -233,6 +237,7 @@ const { mutate: updateProject, isPending: isUpdating } = useMutation({
     queryClient.invalidateQueries({ queryKey: ['projects'] })
     editingProject.value = null
     resetForm()
+    toast.success('Projekt aktualisiert.')
   }
 })
 
@@ -241,6 +246,7 @@ const { mutate: deleteProjectMutation } = useMutation({
   mutationFn: (id: number) => projectApi.delete(id),
   onSuccess: () => {
     queryClient.invalidateQueries({ queryKey: ['projects'] })
+    toast.success('Projekt wurde gelöscht.')
   }
 })
 
@@ -276,9 +282,9 @@ async function submitProject() {
         default_config: projectForm.default_config
       }
     })
-    
+
     // Update abc_file_dir_preference separately if it's a valid path
-    if (projectForm.abc_file_dir_preference && 
+    if (projectForm.abc_file_dir_preference &&
         !projectForm.abc_file_dir_preference.startsWith('[Enter full path to:') &&
         isValidPath(projectForm.abc_file_dir_preference)) {
       try {
@@ -300,17 +306,24 @@ async function submitProject() {
 const isValidPath = (path: string) => {
   if (!path || path.trim() === '') return true // Empty is valid (uses defaults)
   if (path.startsWith('[Enter full path to:')) return false // Placeholder text
-  
+
   // Check for common path patterns
   const hasAbsolutePath = path.startsWith('/') || // Unix/Linux/Mac
                          /^[A-Za-z]:\\/.test(path) || // Windows (C:\)
                          path.startsWith('\\\\') // UNC path (\\server\share)
-  
+
   return hasAbsolutePath && path.length > 3 // Must be more than just root
 }
 
-function deleteProject(id: number) {
-  if (confirm('Are you sure you want to delete this project?')) {
+async function deleteProject(id: number) {
+  const confirmed = await confirm({
+    title: 'Projekt löschen',
+    message: 'Sind Sie sicher, dass Sie dieses Projekt löschen möchten?',
+    confirmText: 'Löschen',
+    cancelText: 'Abbrechen',
+    variant: 'danger'
+  })
+  if (confirmed) {
     deleteProjectMutation(id)
   }
 }

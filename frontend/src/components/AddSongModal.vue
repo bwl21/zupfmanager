@@ -34,12 +34,12 @@
           <label class="block text-sm font-medium text-gray-700 mb-2">
             Available Songs
           </label>
-          
+
           <!-- Loading -->
           <div v-if="isLoadingSongs" class="flex justify-center py-4">
             <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-indigo-600"></div>
           </div>
-          
+
           <!-- Songs List -->
           <div v-else-if="availableSongs.length > 0" class="max-h-60 overflow-y-auto border border-gray-200 rounded-md">
             <div
@@ -55,7 +55,7 @@
                 <div class="flex-1">
                   <p class="text-sm font-medium text-gray-900">{{ song.title }}</p>
                   <p class="text-sm text-gray-500">{{ song.filename }}</p>
-                  
+
                   <!-- Project Badges -->
                   <div v-if="song.projects && song.projects.length > 0" class="flex flex-wrap gap-1 mt-1">
                     <span
@@ -67,7 +67,7 @@
                       {{ project.short_name }}
                     </span>
                   </div>
-                  
+
                   <p v-if="song.genre" class="text-xs text-gray-400 mt-1">{{ song.genre }}</p>
                 </div>
                 <div v-if="selectedSong?.id === song.id" class="text-indigo-600">
@@ -78,7 +78,7 @@
               </div>
             </div>
           </div>
-          
+
           <!-- No Songs -->
           <div v-else class="text-center py-4 text-gray-500">
             No songs found
@@ -88,7 +88,7 @@
         <!-- Song Configuration -->
         <div v-if="selectedSong" class="mt-6 space-y-4 p-4 bg-gray-50 rounded-md">
           <h4 class="text-sm font-medium text-gray-900">Song Configuration</h4>
-          
+
           <!-- Difficulty -->
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">
@@ -104,7 +104,7 @@
               <option value="expert">Expert</option>
             </select>
           </div>
-          
+
           <!-- Priority -->
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">
@@ -120,7 +120,7 @@
               <option :value="4">4 - Low</option>
             </select>
           </div>
-          
+
           <!-- Comment -->
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">
@@ -161,6 +161,7 @@
 import { ref, onMounted } from 'vue'
 import { songApi, projectSongApi, projectApi } from '@/services/api'
 import type { SongResponse, AddSongToProjectRequest } from '@/types/api'
+import { useToast } from '@/stores/toast'
 
 interface Props {
   projectId: number
@@ -171,6 +172,8 @@ const emit = defineEmits<{
   close: []
   songAdded: []
 }>()
+
+const toast = useToast()
 
 // State
 const searchQuery = ref('')
@@ -205,7 +208,7 @@ const searchSongs = async () => {
     await loadSongs()
     return
   }
-  
+
   isLoadingSongs.value = true
   try {
     const response = await songApi.search(searchQuery.value)
@@ -224,7 +227,7 @@ const selectSong = (song: SongResponse) => {
 
 const addSongToProject = async () => {
   if (!selectedSong.value) return
-  
+
   isAdding.value = true
   try {
     await projectSongApi.add(props.projectId, selectedSong.value.id, {
@@ -234,7 +237,7 @@ const addSongToProject = async () => {
     })
     emit('songAdded')
   } catch (err) {
-    alert('Failed to add song to project')
+    toast.error('Song konnte nicht zum Projekt hinzugefügt werden.')
     console.error('Failed to add song:', err)
   } finally {
     isAdding.value = false

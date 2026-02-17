@@ -103,7 +103,7 @@
               </svg>
             </div>
             <p class="text-sm text-gray-600 mb-1">{{ song.filename }}</p>
-            
+
             <!-- Project Badges -->
             <div v-if="song.projects && song.projects.length > 0" class="flex flex-wrap gap-1 mb-2">
               <button
@@ -116,7 +116,7 @@
                 {{ project.short_name }}
               </button>
             </div>
-            
+
             <div class="flex items-center justify-between text-xs text-gray-500">
               <span v-if="song.genre" class="bg-gray-100 px-2 py-1 rounded">{{ song.genre }}</span>
               <span v-else class="bg-gray-100 px-2 py-1 rounded">No genre</span>
@@ -126,7 +126,7 @@
               <p v-if="song.copyright" class="truncate">© {{ song.copyright }}</p>
               <p v-if="song.tocinfo" class="truncate">{{ song.tocinfo }}</p>
             </div>
-            
+
             <!-- Action Buttons -->
             <div class="mt-3 flex justify-end gap-2">
               <button
@@ -195,10 +195,13 @@ import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import { RouterLink } from 'vue-router'
 import { songApi, projectApi } from '@/services/api'
+import { useToast, useConfirm } from '@/stores/toast'
 import { useDebounceFn } from '@vueuse/core'
 import type { SongResponse } from '@/types/api'
 
 const queryClient = useQueryClient()
+const toast = useToast()
+const { confirm } = useConfirm()
 
 // Search state
 const searchQuery = ref('')
@@ -245,13 +248,13 @@ const { mutate: deleteSongMutation, isPending: isDeleting } = useMutation({
     // Invalidate all songs-related queries to refresh the list
     queryClient.invalidateQueries({ queryKey: ['songs'] })
     queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] === 'songs' })
-    
+
     // Show success message
-    console.log(`Song ${songId} deleted successfully`)
+    toast.success('Song wurde gelöscht.')
   },
   onError: (error: any) => {
     let errorMessage = 'Failed to delete song'
-    
+
     if (error.response?.status === 409) {
       errorMessage = error.response.data.message || 'Song is used in projects and cannot be deleted'
     } else if (error.response?.status === 404) {
@@ -261,24 +264,29 @@ const { mutate: deleteSongMutation, isPending: isDeleting } = useMutation({
     } else if (error.message) {
       errorMessage = error.message
     }
-    
-    alert(`Error: ${errorMessage}`)
+
+    toast.error(errorMessage)
   }
 })
 
 // Delete song function with confirmation
-function deleteSong(song: SongResponse) {
+async function deleteSong(song: SongResponse) {
   // Double-check project associations
   if (song.projects && song.projects.length > 0) {
     const projectNames = song.projects.map(p => p.title).join(', ')
-    alert(`Cannot delete song "${song.title}": it is used in the following project(s):\n\n${projectNames}\n\nRemove the song from all projects first.`)
+    toast.warning(`Song "${song.title}" kann nicht gelöscht werden, da es in folgenden Projekten verwendet wird: ${projectNames}. Entferne den Song zuerst aus allen Projekten.`)
     return
   }
 
   // Confirmation dialog
-  const message = `Are you sure you want to delete the song "${song.title}"?\n\nFilename: ${song.filename}\nID: ${song.id}\n\nThis action cannot be undone.`
-  const confirmed = confirm(message)
-  
+  const confirmed = await confirm({
+    title: 'Song löschen',
+    message: `Möchtest du den Song "${song.title}" wirklich löschen?\n\nDateiname: ${song.filename}\nID: ${song.id}\n\nDiese Aktion kann nicht rückgängig gemacht werden.`,
+    confirmText: 'Löschen',
+    cancelText: 'Abbrechen',
+    variant: 'danger'
+  })
+
   if (confirmed) {
     deleteSongMutation(song.id)
   }

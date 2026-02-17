@@ -17,7 +17,7 @@
     </div>
 
     <!-- Current Build Status -->
-    <div v-if="currentBuild && (currentBuild.status === 'pending' || currentBuild.status === 'running')" 
+    <div v-if="currentBuild && (currentBuild.status === 'pending' || currentBuild.status === 'running')"
          class="bg-blue-50 border border-blue-200 rounded-lg p-4">
       <div class="flex items-center">
         <div class="flex-shrink-0">
@@ -26,11 +26,11 @@
         <div class="ml-3 flex-1">
           <h4 class="text-sm font-medium text-blue-800">Build in Progress</h4>
           <p class="text-sm text-blue-700">{{ currentBuildStatus?.message || 'Building project...' }}</p>
-          
+
           <!-- Progress Bar -->
           <div class="mt-2">
             <div class="bg-blue-200 rounded-full h-2">
-              <div 
+              <div
                 class="bg-blue-600 h-2 rounded-full transition-all duration-300"
                 :style="{ width: `${currentBuildStatus?.progress || 0}%` }"
               ></div>
@@ -108,18 +108,18 @@
                     <div v-else-if="build.status === 'running'" class="h-3 w-3 bg-blue-400 rounded-full animate-pulse"></div>
                     <div v-else class="h-3 w-3 bg-gray-400 rounded-full"></div>
                   </div>
-                  
+
                   <div class="flex-1">
                     <div class="flex items-center space-x-2">
                       <p class="text-sm font-medium text-gray-900">
                         Build {{ build.build_id.substring(0, 8) }}
                       </p>
-                      <span :class="getStatusColor(build.status)" 
+                      <span :class="getStatusColor(build.status)"
                             class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium">
                         {{ build.status }}
                       </span>
                     </div>
-                    
+
                     <div class="mt-1 flex items-center space-x-4 text-sm text-gray-500">
                       <span>{{ formatDate(build.started_at) }}</span>
                       <span v-if="build.completed_at">
@@ -127,7 +127,7 @@
                       </span>
                       <span>Output: {{ build.output_dir }}</span>
                     </div>
-                    
+
                     <!-- Generated Files -->
                     <div v-if="build.generated_files && build.generated_files.length > 0" class="mt-2">
                       <p class="text-xs text-gray-500">Generated files:</p>
@@ -138,7 +138,7 @@
                         </span>
                       </div>
                     </div>
-                    
+
                     <!-- Error Message -->
                     <div v-if="build.error" class="mt-2 p-2 bg-red-50 rounded text-xs text-red-700">
                       {{ build.error }}
@@ -146,7 +146,7 @@
                   </div>
                 </div>
               </div>
-              
+
               <!-- Actions -->
               <div class="flex items-center space-x-2">
                 <button
@@ -214,6 +214,11 @@ import { projectBuildApi } from '@/services/api'
 import type { BuildResultResponse, BuildStatusResponse } from '@/types/api'
 import BuildConfigModal from './BuildConfigModal.vue'
 import BuildStatusModal from './BuildStatusModal.vue'
+import { useToast } from '@/stores/toast'
+import { useConfirm } from '@/stores/toast'
+
+const toast = useToast()
+const { confirm: confirmDialog } = useConfirm()
 
 interface Props {
   projectId: number
@@ -233,7 +238,7 @@ const currentBuildStatus = ref<BuildStatusResponse | null>(null)
 
 // Computed
 const currentBuild = computed(() => {
-  return builds.value.find(build => 
+  return builds.value.find(build =>
     build.status === 'pending' || build.status === 'running'
   )
 })
@@ -246,10 +251,10 @@ const isBuilding = computed(() => {
 const loadBuilds = async () => {
   isLoadingBuilds.value = true
   buildsError.value = null
-  
+
   try {
     const response = await projectBuildApi.listBuilds(props.projectId)
-    builds.value = response.builds.sort((a, b) => 
+    builds.value = response.builds.sort((a, b) =>
       new Date(b.started_at).getTime() - new Date(a.started_at).getTime()
     )
   } catch (err) {
@@ -261,11 +266,11 @@ const loadBuilds = async () => {
 
 const refreshBuildStatus = async () => {
   if (!currentBuild.value) return
-  
+
   try {
     const status = await projectBuildApi.getStatus(props.projectId, currentBuild.value.build_id)
     currentBuildStatus.value = status
-    
+
     // If build is completed or failed, refresh the builds list
     if (status.status === 'completed' || status.status === 'failed') {
       await loadBuilds()
@@ -281,18 +286,25 @@ const viewBuildStatus = (build: BuildResultResponse) => {
 }
 
 const clearBuildHistory = async () => {
-  if (!confirm('Are you sure you want to clear all build history? This action cannot be undone.')) {
-    return
-  }
-  
+  const confirmed = await confirmDialog({
+    title: 'Build-History löschen',
+    message: 'Sind Sie sicher, dass Sie die gesamte Build-History löschen möchten?\n\nDiese Aktion kann nicht rückgängig gemacht werden.',
+    confirmText: 'Löschen',
+    cancelText: 'Abbrechen',
+    variant: 'danger'
+  })
+  if (!confirmed) return
+
   isClearingHistory.value = true
-  
+
   try {
     await projectBuildApi.clearHistory(props.projectId)
     builds.value = []
     buildsError.value = null
+    toast.success('Build-History wurde gelöscht.')
   } catch (err) {
     buildsError.value = err instanceof Error ? err.message : 'Failed to clear build history'
+    toast.error('Build-History konnte nicht gelöscht werden.')
   } finally {
     isClearingHistory.value = false
   }
@@ -301,7 +313,7 @@ const clearBuildHistory = async () => {
 const handleBuildStarted = (build: BuildResultResponse) => {
   showBuildModal.value = false
   builds.value.unshift(build) // Add to beginning of list
-  
+
   // Start polling for status updates
   if (build.status === 'pending' || build.status === 'running') {
     setTimeout(refreshBuildStatus, 2000)
@@ -326,7 +338,7 @@ const calculateDuration = (start: string, end: string) => {
   const startTime = new Date(start).getTime()
   const endTime = new Date(end).getTime()
   const duration = Math.round((endTime - startTime) / 1000)
-  
+
   if (duration < 60) {
     return `${duration}s`
   } else if (duration < 3600) {
@@ -339,14 +351,14 @@ const calculateDuration = (start: string, end: string) => {
 // Lifecycle
 onMounted(() => {
   loadBuilds()
-  
+
   // Set up periodic refresh for active builds
   const interval = setInterval(() => {
     if (currentBuild.value) {
       refreshBuildStatus()
     }
   }, 5000) // Check every 5 seconds
-  
+
   // Cleanup interval on unmount
   return () => clearInterval(interval)
 })

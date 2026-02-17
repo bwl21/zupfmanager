@@ -46,7 +46,7 @@
                    <p class="text-sm text-gray-500">
                      {{ projectSong.song?.filename }}
                    </p>
-                   
+
                    <!-- Project Badges (excluding current project) -->
                    <div v-if="getOtherProjects(projectSong.song?.projects).length > 0" class="flex flex-wrap gap-1 mt-1">
                      <button
@@ -75,7 +75,7 @@
                     <option value="expert">expert</option>
                   </select>
                 </div>
-                
+
                 <!-- Priority Badge/Select -->
                 <div class="relative">
                   <select
@@ -89,7 +89,7 @@
                     <option value="4">4</option>
                   </select>
                 </div>
-                
+
                 <!-- Action Buttons -->
                 <div class="flex gap-4">
                   <button
@@ -184,6 +184,7 @@ import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter, RouterLink } from 'vue-router'
 import { projectSongApi, projectApi } from '@/services/api'
 import type { ProjectSongResponse, ProjectResponse, SongResponse } from '@/types/api'
+import { useToast, useConfirm } from '@/stores/toast'
 import AddSongModal from './AddSongModal.vue'
 import EditProjectSongModal from './EditProjectSongModal.vue'
 import PreviewModal from './PreviewModal.vue'
@@ -194,6 +195,8 @@ interface Props {
 
 const props = defineProps<Props>()
 const router = useRouter()
+const toast = useToast()
+const { confirm } = useConfirm()
 
 // State
 const projectSongs = ref<ProjectSongResponse[]>([])
@@ -239,7 +242,7 @@ const navigateToProject = async (projectId: number) => {
 const loadProjectSongs = async () => {
   isLoading.value = true
   error.value = null
-  
+
   try {
     const response = await projectSongApi.list(props.projectId)
     // The backend now includes project associations directly in the response
@@ -271,15 +274,23 @@ const editProjectSong = (projectSong: ProjectSongResponse) => {
 }
 
 const removeProjectSong = async (projectSong: ProjectSongResponse) => {
-  if (!confirm(`Remove "${projectSong.song?.title}" from this project?`)) {
+  const confirmed = await confirm({
+    title: 'Song entfernen',
+    message: `"${projectSong.song?.title}" aus dem Projekt entfernen?`,
+    confirmText: 'Entfernen',
+    cancelText: 'Abbrechen',
+    variant: 'danger'
+  })
+  if (!confirmed) {
     return
   }
-  
+
   try {
     await projectSongApi.remove(props.projectId, projectSong.song_id)
     await loadProjectSongs() // Reload the list
+    toast.success(`"${projectSong.song?.title}" wurde entfernt.`)
   } catch (err) {
-    alert('Failed to remove song from project')
+    toast.error('Song konnte nicht entfernt werden.')
   }
 }
 
@@ -310,7 +321,7 @@ const updateDifficulty = async (projectSong: ProjectSongResponse, newDifficulty:
     projectSong.difficulty = newDifficulty
   } catch (err) {
     console.error('Failed to update difficulty:', err)
-    // Optionally show error message to user
+    toast.error('Schwierigkeit konnte nicht aktualisiert werden.')
   }
 }
 
@@ -318,7 +329,7 @@ const updatePriority = async (projectSong: ProjectSongResponse, newPriority: num
   if (isNaN(newPriority) || newPriority < 1 || newPriority > 4) {
     return // Invalid input, don't update
   }
-  
+
   try {
     await projectSongApi.update(props.projectId, projectSong.song_id, {
       difficulty: projectSong.difficulty,
@@ -329,7 +340,7 @@ const updatePriority = async (projectSong: ProjectSongResponse, newPriority: num
     projectSong.priority = newPriority
   } catch (err) {
     console.error('Failed to update priority:', err)
-    // Optionally show error message to user
+    toast.error('Priorität konnte nicht aktualisiert werden.')
   }
 }
 

@@ -1,5 +1,5 @@
 <template>
-  <header class="bg-white shadow-sm border-b border-gray-200">
+  <header class="sticky top-0 z-40 bg-white shadow-sm border-b border-gray-200">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex justify-between items-center h-16">
         <!-- Logo and Title -->
@@ -10,11 +10,11 @@
               <VersionInfo />
             </div>
           </div>
-          
+
           <!-- Working Directory -->
           <div class="hidden md:flex items-center text-sm text-gray-500 border-l border-gray-200 pl-6 h-auto min-h-8">
             <div class="relative group">
-              <div 
+              <div
                 class="max-w-lg whitespace-normal break-all line-clamp-2 overflow-hidden text-ellipsis cursor-pointer hover:bg-gray-100 px-2 py-1 rounded transition-colors"
                 @click="openInFileExplorer"
               >
@@ -129,7 +129,7 @@ const isOpening = ref(false)
 
 const openInFileExplorer = async () => {
   if (!workingDir.value) return
-  
+
   try {
     isOpening.value = true
     const response = await fetch('/api/open-directory', {
@@ -138,7 +138,7 @@ const openInFileExplorer = async () => {
         'Content-Type': 'application/json',
       },
     })
-    
+
     if (!response.ok) {
       const error = await response.json()
       console.error('Failed to open directory:', error)
