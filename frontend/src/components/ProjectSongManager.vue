@@ -336,12 +336,15 @@ const setSortBy = (column: typeof sortBy.value) => {
 // Difficulty order for sorting
 const difficultyOrder: Record<string, number> = { easy: 0, medium: 1, hard: 2, expert: 3 }
 
-// Computed: unique genres for datalist
+// Predefined genre options
+const predefinedGenres = ['altchr', 'neuchr', 'saek', 'klass']
+
+// Computed: unique genres for datalist (predefined + existing)
 const uniqueGenres = computed(() => {
   const genres = projectSongs.value
     .map(ps => ps.song?.genre)
     .filter((g): g is string => !!g)
-  return [...new Set(genres)].sort()
+  return [...new Set([...predefinedGenres, ...genres])].sort()
 })
 
 // Computed: filtered and sorted songs

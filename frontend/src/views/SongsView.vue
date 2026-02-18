@@ -327,13 +327,16 @@ const displayedSongs = computed(() => {
   return searchQuery.value ? searchResults.value : allSongs.value
 })
 
-// Unique genres from displayed songs
+// Predefined genre options
+const predefinedGenres = ['altchr', 'neuchr', 'saek', 'klass']
+
+// Unique genres from displayed songs + predefined
 const uniqueGenres = computed(() => {
   const songs = displayedSongs.value?.songs || []
   const genres = songs
     .map(s => s.genre)
     .filter((g): g is string => !!g)
-  return [...new Set(genres)].sort()
+  return [...new Set([...predefinedGenres, ...genres])].sort()
 })
 
 // Sorted and filtered songs
