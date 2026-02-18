@@ -77,15 +77,29 @@
         </select>
       </div>
 
+      <!-- Count -->
+      <div class="text-sm text-gray-500">
+        {{ filteredAndSortedSongs.length }} von {{ projectSongs.length }} Songs
+        <template v-if="filterText || difficultyFilter"> (gefiltert)</template>
+      </div>
+
       <!-- Table -->
       <div class="bg-white shadow overflow-x-auto sm:rounded-md">
         <table class="min-w-full divide-y divide-gray-200">
           <thead class="bg-gray-50">
             <tr>
-              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Song</th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden sm:table-cell">Genre</th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Schwierigkeit</th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Priorität</th>
+              <th @click="setSortBy('title')" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700 select-none">
+                Song {{ sortBy === 'title' ? (sortDir === 'asc' ? '↑' : '↓') : '' }}
+              </th>
+              <th @click="setSortBy('genre')" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden sm:table-cell cursor-pointer hover:text-gray-700 select-none">
+                Genre {{ sortBy === 'genre' ? (sortDir === 'asc' ? '↑' : '↓') : '' }}
+              </th>
+              <th @click="setSortBy('difficulty')" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700 select-none">
+                Schwierigkeit {{ sortBy === 'difficulty' ? (sortDir === 'asc' ? '↑' : '↓') : '' }}
+              </th>
+              <th @click="setSortBy('priority')" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700 select-none">
+                Priorität {{ sortBy === 'priority' ? (sortDir === 'asc' ? '↑' : '↓') : '' }}
+              </th>
               <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Aktionen</th>
             </tr>
           </thead>
@@ -308,6 +322,15 @@ const genreInputRef = ref<HTMLInputElement[] | null>(null)
 
 const toggleSortDir = () => {
   sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
+}
+
+const setSortBy = (column: typeof sortBy.value) => {
+  if (sortBy.value === column) {
+    toggleSortDir()
+  } else {
+    sortBy.value = column
+    sortDir.value = 'asc'
+  }
 }
 
 // Difficulty order for sorting
