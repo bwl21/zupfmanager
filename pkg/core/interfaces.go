@@ -184,6 +184,7 @@ type SongService interface {
 	ListPaginated(ctx context.Context, page, limit int) (*PaginatedSongs, error)
 	Get(ctx context.Context, id int) (*Song, error)
 	Update(ctx context.Context, id int, genre *string) (*Song, error)
+	UpdateMetadata(ctx context.Context, id int, updates map[string]interface{}) (*Song, error)
 	Search(ctx context.Context, query string) ([]*Song, error)
 	SearchAdvanced(ctx context.Context, query string, options SearchOptions) ([]*Song, error)
 	Delete(ctx context.Context, id int) error

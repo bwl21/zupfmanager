@@ -225,5 +225,7 @@ type UpdateAbcFileDirRequest struct {
 
 // UpdateSongRequest represents a request to update a song
 type UpdateSongRequest struct {
-	Genre *string `json:"genre" example:"Hymn"`
+	Genre     *string `json:"genre" example:"Hymn"`
+	Copyright *string `json:"copyright" example:"©2024 Composer"`
+	Tocinfo   *string `json:"tocinfo" example:"Composer: Name"`
 } // @name UpdateSongRequest

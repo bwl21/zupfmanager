@@ -112,7 +112,7 @@ export const songApi = {
   cleanupPreviewPDFs: (id: number): Promise<MessageResponse> =>
     api.delete(`/api/v1/songs/${id}/preview-pdfs`).then((res) => res.data),
 
-  update: (id: number, data: { genre?: string }): Promise<SongResponse> =>
+  update: (id: number, data: { genre?: string; copyright?: string; tocinfo?: string }): Promise<SongResponse> =>
     api.put(`/api/v1/songs/${id}`, data).then((res) => res.data),
 
   delete: (id: number): Promise<MessageResponse> =>

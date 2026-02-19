@@ -209,7 +209,19 @@ func (h *SongHandler) UpdateSong(c *gin.Context) {
 		return
 	}
 
-	song, err := h.services.Song.Update(c.Request.Context(), id, request.Genre)
+	// Build update map from request
+	updates := make(map[string]interface{})
+	if request.Genre != nil {
+		updates["genre"] = request.Genre
+	}
+	if request.Copyright != nil {
+		updates["copyright"] = request.Copyright
+	}
+	if request.Tocinfo != nil {
+		updates["tocinfo"] = request.Tocinfo
+	}
+
+	song, err := h.services.Song.UpdateMetadata(c.Request.Context(), id, updates)
 	if err != nil {
 		if strings.Contains(err.Error(), "not found") {
 			c.JSON(http.StatusNotFound, models.ErrorResponse{

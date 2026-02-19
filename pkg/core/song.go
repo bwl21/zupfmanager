@@ -200,9 +200,30 @@ func (s *songService) SearchAdvanced(ctx context.Context, query string, options 
 	return songs, nil
 }
 
-// Update updates a song's fields
+// Update updates a song's fields (deprecated, use UpdateMetadata)
 func (s *songService) Update(ctx context.Context, id int, genre *string) (*Song, error) {
 	entSong, err := s.db.Song.UpdateOneID(id).SetNillableGenre(genre).Save(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to update song: %w", err)
+	}
+	return SongFromEnt(entSong), nil
+}
+
+// UpdateMetadata updates a song's metadata fields (genre, copyright, tocinfo)
+func (s *songService) UpdateMetadata(ctx context.Context, id int, updates map[string]interface{}) (*Song, error) {
+	query := s.db.Song.UpdateOneID(id)
+	
+	if genre, ok := updates["genre"].(*string); ok && genre != nil {
+		query = query.SetGenre(*genre)
+	}
+	if copyright, ok := updates["copyright"].(*string); ok && copyright != nil {
+		query = query.SetCopyright(*copyright)
+	}
+	if tocinfo, ok := updates["tocinfo"].(*string); ok && tocinfo != nil {
+		query = query.SetTocinfo(*tocinfo)
+	}
+	
+	entSong, err := query.Save(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update song: %w", err)
 	}
