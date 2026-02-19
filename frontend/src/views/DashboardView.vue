@@ -181,17 +181,17 @@ import { projectApi, songApi, healthApi } from '@/services/api'
 // Fetch dashboard data
 const { data: projectsData, isLoading: isLoadingProjects, error: projectsError } = useQuery({
   queryKey: ['projects'],
-  queryFn: projectApi.list
+  queryFn: () => projectApi.list()
 })
 
 const { data: songsData, isLoading: isLoadingSongs, error: songsError } = useQuery({
   queryKey: ['songs'],
-  queryFn: songApi.list
+  queryFn: () => songApi.list()
 })
 
 const { data: healthData, isLoading: isLoadingHealth, error: healthError } = useQuery({
   queryKey: ['health'],
-  queryFn: healthApi.check,
+  queryFn: () => healthApi.check(),
   refetchInterval: 30000 // Refetch every 30 seconds
 })
 </script>

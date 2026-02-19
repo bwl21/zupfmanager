@@ -1,9 +1,10 @@
 # Makefile
 BINARY_NAME := zupfmanager
-VERSION := $(shell git describe --tags --always --dirty)
+GIT_VERSION := $(shell git describe --tags --always --dirty)
+VERSION := $(GIT_VERSION) $(shell date '+%Y-%m-%d %H:%M:%S')
 COMMIT := $(shell git rev-parse HEAD)
 MODULE := $(shell grep "^module " go.mod | awk '{print $$2}')
-GO_LDFLAGS := -X $(MODULE)/cmd.Version=$(VERSION) -X $(MODULE)/cmd.GitCommit=$(COMMIT)
+GO_LDFLAGS := -X '$(MODULE)/cmd.Version=$(VERSION)' -X '$(MODULE)/cmd.GitCommit=$(COMMIT)'
 
 # Standardziel
 all: build-embedded

@@ -8,7 +8,7 @@
 
     <!-- Search + Genre Filter Row -->
     <div class="bg-white rounded-lg shadow p-6">
-      <div class="flex flex-col md:flex-row gap-4">
+      <div class="flex flex-col gap-4">
         <!-- Search Input -->
         <div class="flex-1">
           <label for="search" class="sr-only">Songs suchen</label>
@@ -29,52 +29,54 @@
           </div>
         </div>
 
-        <!-- Search Field Toggles -->
-        <div class="flex gap-2">
-          <button
-            @click="searchOptions.title = !searchOptions.title"
-            :class="[
-              'px-3 py-2 rounded-md text-sm font-medium transition-colors',
-              searchOptions.title
-                ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                : 'bg-gray-100 text-gray-700 border border-gray-200 hover:bg-gray-200'
-            ]"
-          >
-            Titel
-          </button>
-          <button
-            @click="searchOptions.filename = !searchOptions.filename"
-            :class="[
-              'px-3 py-2 rounded-md text-sm font-medium transition-colors',
-              searchOptions.filename
-                ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                : 'bg-gray-100 text-gray-700 border border-gray-200 hover:bg-gray-200'
-            ]"
-          >
-            Dateiname
-          </button>
-          <button
-            @click="searchOptions.genre = !searchOptions.genre"
-            :class="[
-              'px-3 py-2 rounded-md text-sm font-medium transition-colors',
-              searchOptions.genre
-                ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                : 'bg-gray-100 text-gray-700 border border-gray-200 hover:bg-gray-200'
-            ]"
-          >
-            Genre
-          </button>
-        </div>
+        <!-- Search Field Toggles + Genre Filter -->
+        <div class="flex flex-col md:flex-row gap-2 md:gap-4 md:items-center">
+          <div class="flex gap-2">
+            <button
+              @click="searchOptions.title = !searchOptions.title"
+              :class="[
+                'px-3 py-2 rounded-md text-sm font-medium transition-colors',
+                searchOptions.title
+                  ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                  : 'bg-gray-100 text-gray-700 border border-gray-200 hover:bg-gray-200'
+              ]"
+            >
+              Titel
+            </button>
+            <button
+              @click="searchOptions.filename = !searchOptions.filename"
+              :class="[
+                'px-3 py-2 rounded-md text-sm font-medium transition-colors',
+                searchOptions.filename
+                  ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                  : 'bg-gray-100 text-gray-700 border border-gray-200 hover:bg-gray-200'
+              ]"
+            >
+              Dateiname
+            </button>
+            <button
+              @click="searchOptions.genre = !searchOptions.genre"
+              :class="[
+                'px-3 py-2 rounded-md text-sm font-medium transition-colors',
+                searchOptions.genre
+                  ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                  : 'bg-gray-100 text-gray-700 border border-gray-200 hover:bg-gray-200'
+              ]"
+            >
+              Genre
+            </button>
+          </div>
 
-        <!-- Genre Filter Dropdown -->
-        <div>
-          <select
-            v-model="genreFilter"
-            class="block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-sm"
-          >
-            <option value="">Alle Genres</option>
-            <option v-for="genre in uniqueGenres" :key="genre" :value="genre">{{ genre }}</option>
-          </select>
+          <!-- Genre Filter Dropdown -->
+          <div class="md:ml-auto">
+            <select
+              v-model="genreFilter"
+              class="block w-full md:w-auto py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-sm"
+            >
+              <option value="">Alle Genres</option>
+              <option v-for="genre in uniqueGenres" :key="genre" :value="genre">{{ genre }}</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -92,28 +94,18 @@
     </div>
 
     <!-- Songs Table -->
-    <div class="bg-white rounded-lg shadow overflow-hidden">
+    <div class="w-full bg-white rounded-lg shadow overflow-hidden">
       <div class="px-6 py-4 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-medium text-gray-900">
           {{ searchQuery ? 'Suchergebnisse' : 'Alle Songs' }}
           <span class="text-sm font-normal text-gray-500 ml-2">
-            ({{ sortedAndFilteredSongs.length }}<template v-if="!searchQuery && totalSongs > sortedAndFilteredSongs.length"> von {{ totalSongs }}</template> Songs)
+            ({{ sortedAndFilteredSongs.length }} Songs)
           </span>
         </h2>
-        <div v-if="!searchQuery" class="flex items-center gap-2 text-sm">
-          <label class="text-gray-500">Pro Seite:</label>
-          <select
-            :value="pageSize"
-            @change="changePageSize(Number(($event.target as HTMLSelectElement).value))"
-            class="border border-gray-300 rounded px-2 py-1 text-sm focus:ring-blue-500 focus:border-blue-500"
-          >
-            <option v-for="size in pageSizeOptions" :key="size" :value="size">{{ size }}</option>
-          </select>
-        </div>
       </div>
 
-      <div v-if="sortedAndFilteredSongs.length" class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200">
+      <div v-if="sortedAndFilteredSongs.length" class="w-full overflow-x-auto">
+        <table class="w-full divide-y divide-gray-200">
           <thead class="bg-gray-50">
             <tr>
               <th
@@ -241,47 +233,7 @@
         <option v-for="genre in uniqueGenres" :key="genre" :value="genre" />
       </datalist>
 
-      <!-- Pagination -->
-      <div v-if="!searchQuery && totalPages > 1" class="px-6 py-3 border-t border-gray-200 flex items-center justify-between">
-        <div class="text-sm text-gray-500">
-          Seite {{ currentPage }} von {{ totalPages }} ({{ totalSongs }} Songs gesamt)
-        </div>
-        <div class="flex items-center gap-1">
-          <button
-            @click="goToPage(1)"
-            :disabled="currentPage <= 1"
-            class="px-2 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          >«</button>
-          <button
-            @click="goToPage(currentPage - 1)"
-            :disabled="currentPage <= 1"
-            class="px-2 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          >‹</button>
-          <template v-for="p in totalPages" :key="p">
-            <button
-              v-if="p === 1 || p === totalPages || (p >= currentPage - 2 && p <= currentPage + 2)"
-              @click="goToPage(p)"
-              :class="[
-                'px-3 py-1 text-sm border rounded',
-                p === currentPage
-                  ? 'bg-blue-600 text-white border-blue-600'
-                  : 'border-gray-300 hover:bg-gray-50'
-              ]"
-            >{{ p }}</button>
-            <span v-else-if="p === currentPage - 3 || p === currentPage + 3" class="px-1 text-gray-400">…</span>
-          </template>
-          <button
-            @click="goToPage(currentPage + 1)"
-            :disabled="currentPage >= totalPages"
-            class="px-2 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          >›</button>
-          <button
-            @click="goToPage(totalPages)"
-            :disabled="currentPage >= totalPages"
-            class="px-2 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          >»</button>
-        </div>
-      </div>
+
 
       <!-- Empty State -->
       <div v-if="!sortedAndFilteredSongs.length && !isLoading && !isSearching" class="text-center py-12">
@@ -356,20 +308,19 @@ const sortDirection = ref<'asc' | 'desc'>('asc')
 // Genre filter
 const genreFilter = ref<string>('')
 
-// Pagination state
+// Pagination state (not used - we load all songs)
 const currentPage = ref(1)
 const pageSize = ref(50)
-const pageSizeOptions = [25, 50, 100]
 
 // Inline genre editing
 const editingGenreId = ref<number | null>(null)
 const editingGenreValue = ref('')
 const genreInputRef = ref<HTMLInputElement[] | null>(null)
 
-// Fetch songs with pagination
+// Fetch all songs (no pagination)
 const { data: allSongs, isLoading, error } = useQuery({
-  queryKey: computed(() => ['songs', currentPage.value, pageSize.value]),
-  queryFn: () => songApi.list({ page: currentPage.value, limit: pageSize.value })
+  queryKey: ['songs', 'all'],
+  queryFn: () => songApi.list({ page: 1, limit: 10000 })
 })
 
 // Total count and page calculations
@@ -400,9 +351,19 @@ const uniqueGenres = computed(() => {
   return [...new Set([...predefinedGenres, ...genres])].sort()
 })
 
+// All songs (from all pages) for proper sorting
+const allLoadedSongs = computed(() => {
+  // For search results, use the search results directly
+  if (searchQuery.value) {
+    return searchResults.value?.songs || []
+  }
+  // For regular view, return current page songs
+  return allSongs.value?.songs || []
+})
+
 // Sorted and filtered songs
 const sortedAndFilteredSongs = computed(() => {
-  let songs = displayedSongs.value?.songs || []
+  let songs = [...allLoadedSongs.value]
 
   // Filter by genre
   if (genreFilter.value) {
@@ -413,7 +374,7 @@ const sortedAndFilteredSongs = computed(() => {
   const col = sortColumn.value
   const dir = sortDirection.value === 'asc' ? 1 : -1
 
-  return [...songs].sort((a, b) => {
+  return songs.sort((a, b) => {
     const aVal = (a[col as keyof SongResponse] as string || '').toString().toLowerCase()
     const bVal = (b[col as keyof SongResponse] as string || '').toString().toLowerCase()
     return aVal.localeCompare(bVal) * dir
@@ -436,18 +397,6 @@ const debouncedSearch = useDebounceFn(() => {
 
 function clearSearch() {
   searchQuery.value = ''
-}
-
-// Pagination functions
-function goToPage(page: number) {
-  if (page >= 1 && page <= totalPages.value) {
-    currentPage.value = page
-  }
-}
-
-function changePageSize(size: number) {
-  pageSize.value = size
-  currentPage.value = 1
 }
 
 // Inline genre editing
