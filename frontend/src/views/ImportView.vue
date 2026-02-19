@@ -145,49 +145,144 @@
 
         <!-- Detailed Results -->
         <div v-if="lastImportResult.results.length > 0">
-          <h3 class="text-sm font-medium text-gray-900 mb-3">Detailed Results</h3>
-          <div class="space-y-2 max-h-64 overflow-y-auto">
-            <div
-              v-for="result in lastImportResult.results"
-              :key="result.filename"
-              class="flex items-center justify-between p-3 border border-gray-200 rounded-lg"
-            >
-              <div class="flex-1">
-                <div class="flex items-center">
-                  <span class="font-medium text-gray-900" :class="{ 'line-through text-gray-500': result.action === 'missing' }">{{ result.title || result.filename }}</span>
-                  <span
-                    :class="[
-                      'ml-2 px-2 py-1 rounded-full text-xs font-medium',
-                      result.action === 'created' ? 'bg-green-100 text-green-800' :
-                      result.action === 'updated' ? 'bg-blue-100 text-blue-800' :
-                      result.action === 'unchanged' ? 'bg-gray-100 text-gray-800' :
-                      result.action === 'missing' ? 'bg-orange-100 text-orange-800' :
-                      'bg-red-100 text-red-800'
-                    ]"
-                  >
-                    {{ actionLabel[result.action] || result.action }}
-                  </span>
-                </div>
-                <div class="text-sm text-gray-500">{{ result.filename }}</div>
-                <div v-if="result.changes && result.changes.length > 0" class="text-xs text-gray-400">
-                  Changes: {{ result.changes.join(', ') }}
-                </div>
-                <div v-if="result.error" class="text-xs text-red-600">
-                  Error: {{ result.error }}
-                </div>
-                <div v-if="result.action === 'missing' && result.projects && result.projects.length > 0" class="mt-1 flex flex-wrap gap-1">
-                  <span class="text-xs text-gray-500 mr-1">Verwendet in:</span>
-                  <RouterLink
-                    v-for="proj in result.projects"
-                    :key="proj.id"
-                    :to="`/projects/${proj.id}`"
-                    class="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full bg-blue-100 text-blue-800 hover:bg-blue-200 transition-colors"
-                  >
-                    {{ proj.short_name }}
-                  </RouterLink>
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-sm font-medium text-gray-900">Detailed Results</h3>
+            <div class="flex gap-2 flex-wrap">
+              <button
+                @click="selectedResultFilter = null"
+                :class="[
+                  'px-3 py-1 rounded-full text-xs font-medium transition-colors',
+                  selectedResultFilter === null
+                    ? 'bg-gray-900 text-white'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                ]"
+              >
+                All ({{ lastImportResult.results.length }})
+              </button>
+              <button
+                @click="selectedResultFilter = 'created'"
+                :class="[
+                  'px-3 py-1 rounded-full text-xs font-medium transition-colors',
+                  selectedResultFilter === 'created'
+                    ? 'bg-green-600 text-white'
+                    : 'bg-green-100 text-green-700 hover:bg-green-200'
+                ]"
+              >
+                Created ({{ lastImportResult.summary.created }})
+              </button>
+              <button
+                @click="selectedResultFilter = 'updated'"
+                :class="[
+                  'px-3 py-1 rounded-full text-xs font-medium transition-colors',
+                  selectedResultFilter === 'updated'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
+                ]"
+              >
+                Updated ({{ lastImportResult.summary.updated }})
+              </button>
+              <button
+                @click="selectedResultFilter = 'unchanged'"
+                :class="[
+                  'px-3 py-1 rounded-full text-xs font-medium transition-colors',
+                  selectedResultFilter === 'unchanged'
+                    ? 'bg-gray-600 text-white'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                ]"
+              >
+                Unchanged ({{ lastImportResult.summary.unchanged }})
+              </button>
+              <button
+                @click="selectedResultFilter = 'missing'"
+                :class="[
+                  'px-3 py-1 rounded-full text-xs font-medium transition-colors',
+                  selectedResultFilter === 'missing'
+                    ? 'bg-orange-600 text-white'
+                    : 'bg-orange-100 text-orange-700 hover:bg-orange-200'
+                ]"
+              >
+                Missing ({{ lastImportResult.summary.missing || 0 }})
+              </button>
+              <button
+                @click="selectedResultFilter = 'error'"
+                :class="[
+                  'px-3 py-1 rounded-full text-xs font-medium transition-colors',
+                  selectedResultFilter === 'error'
+                    ? 'bg-red-600 text-white'
+                    : 'bg-red-100 text-red-700 hover:bg-red-200'
+                ]"
+              >
+                Errors ({{ lastImportResult.results.filter(r => r.error).length }})
+              </button>
+            </div>
+          </div>
+          <div class="space-y-2 max-h-96 overflow-y-auto">
+            <!-- Error View: Simple list of errors only -->
+            <template v-if="selectedResultFilter === 'error'">
+              <div
+                v-for="result in filteredImportResults"
+                :key="result.filename"
+                class="p-4 bg-red-50 border border-red-200 rounded-lg"
+              >
+                <div class="flex items-start">
+                  <div class="flex-shrink-0">
+                    <svg class="h-5 w-5 text-red-400" fill="currentColor" viewBox="0 0 20 20">
+                      <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
+                    </svg>
+                  </div>
+                  <div class="ml-3 flex-1">
+                    <h4 class="font-medium text-red-800">{{ result.filename }}</h4>
+                    <p class="mt-1 text-sm text-red-700">{{ result.error }}</p>
+                    <p v-if="result.title" class="mt-1 text-xs text-red-600">Title: {{ result.title }}</p>
+                  </div>
                 </div>
               </div>
-            </div>
+            </template>
+
+            <!-- Regular View: All other actions -->
+            <template v-else>
+              <div
+                v-for="result in filteredImportResults"
+                :key="result.filename"
+                class="flex items-center justify-between p-3 border border-gray-200 rounded-lg"
+              >
+                <div class="flex-1">
+                  <div class="flex items-center">
+                    <span class="font-medium text-gray-900" :class="{ 'line-through text-gray-500': result.action === 'missing' }">{{ result.title || result.filename }}</span>
+                    <span
+                      :class="[
+                        'ml-2 px-2 py-1 rounded-full text-xs font-medium',
+                        result.action === 'created' ? 'bg-green-100 text-green-800' :
+                        result.action === 'updated' ? 'bg-blue-100 text-blue-800' :
+                        result.action === 'unchanged' ? 'bg-gray-100 text-gray-800' :
+                        result.action === 'missing' ? 'bg-orange-100 text-orange-800' :
+                        'bg-red-100 text-red-800'
+                      ]"
+                    >
+                      {{ actionLabel[result.action] || result.action }}
+                    </span>
+                  </div>
+                  <div class="text-sm text-gray-500">{{ result.filename }}</div>
+                  <div v-if="result.changes && result.changes.length > 0" class="text-xs text-gray-400">
+                    Changes: {{ result.changes.join(', ') }}
+                  </div>
+                  <div v-if="result.error" class="text-xs text-red-600">
+                    Error: {{ result.error }}
+                  </div>
+                  <div v-if="result.action === 'missing' && result.projects && result.projects.length > 0" class="mt-1 flex flex-wrap gap-1">
+                    <span class="text-xs text-gray-500 mr-1">Verwendet in:</span>
+                    <RouterLink
+                      v-for="proj in result.projects"
+                      :key="proj.id"
+                      :to="`/projects/${proj.id}`"
+                      class="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full bg-blue-100 text-blue-800 hover:bg-blue-200 transition-colors"
+                    >
+                      {{ proj.short_name }}
+                    </RouterLink>
+                  </div>
+                </div>
+              </div>
+            </template>
           </div>
         </div>
 
@@ -248,7 +343,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { RouterLink } from 'vue-router'
 import { importApi } from '@/services/api'
@@ -262,6 +357,9 @@ const actionLabel: Record<string, string> = {
   unchanged: 'Unverändert',
   missing: 'Datei fehlt',
 }
+
+// Filter state for import results
+const selectedResultFilter = ref<string | null>(null)
 
 // Form state
 const singleFileForm = reactive({
@@ -303,6 +401,18 @@ onMounted(async () => {
 // Results state
 const lastImportResult = ref<ImportResponse | null>(null)
 const importError = ref<any>(null)
+
+// Filtered import results based on selected filter
+const filteredImportResults = computed(() => {
+  if (!lastImportResult.value) return []
+  if (!selectedResultFilter.value) return lastImportResult.value.results
+
+  if (selectedResultFilter.value === 'error') {
+    return lastImportResult.value.results.filter(r => r.error)
+  }
+
+  return lastImportResult.value.results.filter(r => r.action === selectedResultFilter.value)
+})
 
 
 // Single file import mutation
