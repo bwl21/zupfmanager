@@ -19,7 +19,51 @@
         <div class="mt-4 p-4 bg-gray-50 rounded-md">
           <h4 class="text-sm font-medium text-gray-900">{{ projectSong.song?.title }}</h4>
           <p class="text-sm text-gray-500">{{ projectSong.song?.filename }}</p>
-          <p v-if="projectSong.song?.genre" class="text-xs text-gray-400 mt-1">{{ projectSong.song?.genre }}</p>
+        </div>
+
+        <!-- Song Metadata -->
+        <div class="mt-6 p-4 border border-gray-200 rounded-md">
+          <h4 class="text-sm font-medium text-gray-900 mb-4">Song Metadata</h4>
+          <div class="space-y-4">
+            <!-- Genre -->
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">
+                Genre (Z:genre)
+              </label>
+              <input
+                v-model="songMetadata.genre"
+                type="text"
+                placeholder="e.g., Folk, Classical, Pop..."
+                class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+              />
+            </div>
+
+            <!-- Copyright -->
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">
+                Copyright (Z:copyright)
+              </label>
+              <input
+                v-model="songMetadata.copyright"
+                type="text"
+                placeholder="e.g., © 2024 Composer Name"
+                class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+              />
+            </div>
+
+            <!-- Tocinfo -->
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">
+                Table of Contents Info (C:M:)
+              </label>
+              <input
+                v-model="songMetadata.tocinfo"
+                type="text"
+                placeholder="e.g., Composer: Name"
+                class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+              />
+            </div>
+          </div>
         </div>
 
         <!-- Configuration Form -->
@@ -39,7 +83,7 @@
               <option value="expert">Expert</option>
             </select>
           </div>
-          
+
           <!-- Priority -->
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">
@@ -55,7 +99,7 @@
               <option :value="4">4 - Low</option>
             </select>
           </div>
-          
+
           <!-- Comment -->
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">
@@ -93,8 +137,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { projectSongApi } from '@/services/api'
+import { ref } from 'vue'
+import { projectSongApi, songApi } from '@/services/api'
 import type { ProjectSongResponse, UpdateProjectSongRequest } from '@/types/api'
 
 interface Props {
@@ -115,10 +159,30 @@ const formData = ref<UpdateProjectSongRequest>({
   comment: props.projectSong.comment || ''
 })
 
+const songMetadata = ref({
+  genre: props.projectSong.song?.genre || '',
+  copyright: props.projectSong.song?.copyright || '',
+  tocinfo: props.projectSong.song?.tocinfo || ''
+})
+
 // Methods
 const updateProjectSong = async () => {
   isUpdating.value = true
   try {
+    // Update song metadata if changed
+    if (
+      songMetadata.value.genre !== (props.projectSong.song?.genre || '') ||
+      songMetadata.value.copyright !== (props.projectSong.song?.copyright || '') ||
+      songMetadata.value.tocinfo !== (props.projectSong.song?.tocinfo || '')
+    ) {
+      await songApi.update(props.projectSong.song_id, {
+        genre: songMetadata.value.genre || undefined,
+        copyright: songMetadata.value.copyright || undefined,
+        tocinfo: songMetadata.value.tocinfo || undefined
+      })
+    }
+
+    // Update project song settings
     await projectSongApi.update(
       props.projectSong.project_id,
       props.projectSong.song_id,
