@@ -43,6 +43,36 @@ func (s *importService) ImportDirectory(ctx context.Context, directory string) (
 		results = append(results, result)
 	}
 
+	// Check for missing songs: DB songs whose files are not in the import directory
+	allDBSongs, dbErr := s.db.Song.Query().All(ctx)
+	if dbErr == nil {
+		importedFilenames := make(map[string]bool, len(files))
+		for _, file := range files {
+			importedFilenames[filepath.Base(file)] = true
+		}
+
+		var missingSongs []*Song
+		for _, dbSong := range allDBSongs {
+			if !importedFilenames[dbSong.Filename] {
+				missingSongs = append(missingSongs, SongFromEnt(dbSong))
+			}
+		}
+
+		if len(missingSongs) > 0 {
+			songSvc := &songService{db: s.db}
+			_ = songSvc.loadProjectAssociations(ctx, missingSongs)
+
+			for _, ms := range missingSongs {
+				results = append(results, ImportResult{
+					Filename: ms.Filename,
+					Title:    ms.Title,
+					Action:   "missing",
+					Projects: ms.Projects,
+				})
+			}
+		}
+	}
+
 	// Save the directory as the most recent import directory
 	if err := s.settings.Set(ctx, "last_import_path", directory); err != nil {
 		// Log the error but don't fail the import

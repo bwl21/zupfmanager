@@ -22,15 +22,59 @@ func NewSongHandler(services *core.Services) *SongHandler {
 	}
 }
 
-// ListSongs lists all songs
+// ListSongs lists all songs, with optional pagination via ?page=&limit= query params
 // @Summary List all songs
-// @Description Get a list of all songs in the database
+// @Description Get a list of all songs in the database. Supports optional pagination with page and limit query params.
 // @Tags songs
 // @Produce json
+// @Param page query int false "Page number (1-based)" default(0)
+// @Param limit query int false "Items per page" default(0)
 // @Success 200 {object} models.SongListResponse
 // @Failure 500 {object} models.ErrorResponse
 // @Router /api/v1/songs [get]
 func (h *SongHandler) ListSongs(c *gin.Context) {
+	pageStr := c.Query("page")
+	limitStr := c.Query("limit")
+
+	// If pagination params provided, use paginated query
+	if pageStr != "" && limitStr != "" {
+		page, err := strconv.Atoi(pageStr)
+		if err != nil || page < 1 {
+			page = 1
+		}
+		limit, err := strconv.Atoi(limitStr)
+		if err != nil || limit < 1 {
+			limit = 25
+		}
+		if limit > 200 {
+			limit = 200
+		}
+
+		result, err := h.services.Song.ListPaginated(c.Request.Context(), page, limit)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, models.ErrorResponse{
+				Error:   "failed to list songs",
+				Message: err.Error(),
+			})
+			return
+		}
+
+		response := models.SongListResponse{
+			Songs: make([]models.SongResponse, len(result.Songs)),
+			Count: result.Total,
+			Page:  result.Page,
+			Limit: result.Limit,
+		}
+
+		for i, song := range result.Songs {
+			response.Songs[i] = h.songToResponse(song)
+		}
+
+		c.JSON(http.StatusOK, response)
+		return
+	}
+
+	// No pagination: return all songs
 	songs, err := h.services.Song.List(c.Request.Context())
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, models.ErrorResponse{
@@ -46,32 +90,36 @@ func (h *SongHandler) ListSongs(c *gin.Context) {
 	}
 
 	for i, song := range songs {
-		songResponse := models.SongResponse{
-			ID:        song.ID,
-			Title:     song.Title,
-			Filename:  song.Filename,
-			Genre:     song.Genre,
-			Copyright: song.Copyright,
-			Tocinfo:   song.Tocinfo,
-		}
-
-		// Add project associations if available
-		if song.Projects != nil {
-			projectRefs := make([]models.ProjectReference, len(song.Projects))
-			for j, proj := range song.Projects {
-				projectRefs[j] = models.ProjectReference{
-					ID:        proj.ID,
-					Title:     proj.Title,
-					ShortName: proj.ShortName,
-				}
-			}
-			songResponse.Projects = projectRefs
-		}
-
-		response.Songs[i] = songResponse
+		response.Songs[i] = h.songToResponse(song)
 	}
 
 	c.JSON(http.StatusOK, response)
+}
+
+// songToResponse converts a core.Song to models.SongResponse
+func (h *SongHandler) songToResponse(song *core.Song) models.SongResponse {
+	songResponse := models.SongResponse{
+		ID:        song.ID,
+		Title:     song.Title,
+		Filename:  song.Filename,
+		Genre:     song.Genre,
+		Copyright: song.Copyright,
+		Tocinfo:   song.Tocinfo,
+	}
+
+	if song.Projects != nil {
+		projectRefs := make([]models.ProjectReference, len(song.Projects))
+		for j, proj := range song.Projects {
+			projectRefs[j] = models.ProjectReference{
+				ID:        proj.ID,
+				Title:     proj.Title,
+				ShortName: proj.ShortName,
+			}
+		}
+		songResponse.Projects = projectRefs
+	}
+
+	return songResponse
 }
 
 // DeleteSong deletes a song by ID
@@ -485,29 +533,7 @@ func (h *SongHandler) SearchSongs(c *gin.Context) {
 	}
 
 	for i, song := range songs {
-		songResponse := models.SongResponse{
-			ID:        song.ID,
-			Title:     song.Title,
-			Filename:  song.Filename,
-			Genre:     song.Genre,
-			Copyright: song.Copyright,
-			Tocinfo:   song.Tocinfo,
-		}
-
-		// Add project associations if available
-		if song.Projects != nil {
-			projectRefs := make([]models.ProjectReference, len(song.Projects))
-			for j, proj := range song.Projects {
-				projectRefs[j] = models.ProjectReference{
-					ID:        proj.ID,
-					Title:     proj.Title,
-					ShortName: proj.ShortName,
-				}
-			}
-			songResponse.Projects = projectRefs
-		}
-
-		response.Songs[i] = songResponse
+		response.Songs[i] = h.songToResponse(song)
 	}
 
 	c.JSON(http.StatusOK, response)

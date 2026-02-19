@@ -93,13 +93,23 @@
 
     <!-- Songs Table -->
     <div class="bg-white rounded-lg shadow overflow-hidden">
-      <div class="px-6 py-4 border-b border-gray-200">
+      <div class="px-6 py-4 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-medium text-gray-900">
           {{ searchQuery ? 'Suchergebnisse' : 'Alle Songs' }}
           <span class="text-sm font-normal text-gray-500 ml-2">
-            ({{ sortedAndFilteredSongs.length }} Songs)
+            ({{ sortedAndFilteredSongs.length }}<template v-if="!searchQuery && totalSongs > sortedAndFilteredSongs.length"> von {{ totalSongs }}</template> Songs)
           </span>
         </h2>
+        <div v-if="!searchQuery" class="flex items-center gap-2 text-sm">
+          <label class="text-gray-500">Pro Seite:</label>
+          <select
+            :value="pageSize"
+            @change="changePageSize(Number(($event.target as HTMLSelectElement).value))"
+            class="border border-gray-300 rounded px-2 py-1 text-sm focus:ring-blue-500 focus:border-blue-500"
+          >
+            <option v-for="size in pageSizeOptions" :key="size" :value="size">{{ size }}</option>
+          </select>
+        </div>
       </div>
 
       <div v-if="sortedAndFilteredSongs.length" class="overflow-x-auto">
@@ -231,6 +241,48 @@
         <option v-for="genre in uniqueGenres" :key="genre" :value="genre" />
       </datalist>
 
+      <!-- Pagination -->
+      <div v-if="!searchQuery && totalPages > 1" class="px-6 py-3 border-t border-gray-200 flex items-center justify-between">
+        <div class="text-sm text-gray-500">
+          Seite {{ currentPage }} von {{ totalPages }} ({{ totalSongs }} Songs gesamt)
+        </div>
+        <div class="flex items-center gap-1">
+          <button
+            @click="goToPage(1)"
+            :disabled="currentPage <= 1"
+            class="px-2 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          >«</button>
+          <button
+            @click="goToPage(currentPage - 1)"
+            :disabled="currentPage <= 1"
+            class="px-2 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          >‹</button>
+          <template v-for="p in totalPages" :key="p">
+            <button
+              v-if="p === 1 || p === totalPages || (p >= currentPage - 2 && p <= currentPage + 2)"
+              @click="goToPage(p)"
+              :class="[
+                'px-3 py-1 text-sm border rounded',
+                p === currentPage
+                  ? 'bg-blue-600 text-white border-blue-600'
+                  : 'border-gray-300 hover:bg-gray-50'
+              ]"
+            >{{ p }}</button>
+            <span v-else-if="p === currentPage - 3 || p === currentPage + 3" class="px-1 text-gray-400">…</span>
+          </template>
+          <button
+            @click="goToPage(currentPage + 1)"
+            :disabled="currentPage >= totalPages"
+            class="px-2 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          >›</button>
+          <button
+            @click="goToPage(totalPages)"
+            :disabled="currentPage >= totalPages"
+            class="px-2 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          >»</button>
+        </div>
+      </div>
+
       <!-- Empty State -->
       <div v-if="!sortedAndFilteredSongs.length && !isLoading && !isSearching" class="text-center py-12">
         <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -304,16 +356,25 @@ const sortDirection = ref<'asc' | 'desc'>('asc')
 // Genre filter
 const genreFilter = ref<string>('')
 
+// Pagination state
+const currentPage = ref(1)
+const pageSize = ref(50)
+const pageSizeOptions = [25, 50, 100]
+
 // Inline genre editing
 const editingGenreId = ref<number | null>(null)
 const editingGenreValue = ref('')
 const genreInputRef = ref<HTMLInputElement[] | null>(null)
 
-// Fetch all songs
+// Fetch songs with pagination
 const { data: allSongs, isLoading, error } = useQuery({
-  queryKey: ['songs'],
-  queryFn: songApi.list
+  queryKey: computed(() => ['songs', currentPage.value, pageSize.value]),
+  queryFn: () => songApi.list({ page: currentPage.value, limit: pageSize.value })
 })
+
+// Total count and page calculations
+const totalSongs = computed(() => allSongs.value?.count || 0)
+const totalPages = computed(() => Math.ceil(totalSongs.value / pageSize.value) || 1)
 
 // Search songs
 const { data: searchResults, isLoading: isSearching, error: searchError } = useQuery({
@@ -375,6 +436,18 @@ const debouncedSearch = useDebounceFn(() => {
 
 function clearSearch() {
   searchQuery.value = ''
+}
+
+// Pagination functions
+function goToPage(page: number) {
+  if (page >= 1 && page <= totalPages.value) {
+    currentPage.value = page
+  }
+}
+
+function changePageSize(size: number) {
+  pageSize.value = size
+  currentPage.value = 1
 }
 
 // Inline genre editing

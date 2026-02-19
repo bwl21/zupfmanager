@@ -102,6 +102,37 @@ func (s *songService) List(ctx context.Context) ([]*Song, error) {
 	return songs, nil
 }
 
+// ListPaginated returns a paginated list of songs with their project associations
+func (s *songService) ListPaginated(ctx context.Context, page, limit int) (*PaginatedSongs, error) {
+	// Count total songs
+	total, err := s.db.Song.Query().Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	offset := (page - 1) * limit
+	entSongs, err := s.db.Song.Query().
+		Offset(offset).
+		Limit(limit).
+		All(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	songs := SongsFromEnt(entSongs)
+
+	if err := s.loadProjectAssociations(ctx, songs); err != nil {
+		return nil, err
+	}
+
+	return &PaginatedSongs{
+		Songs: songs,
+		Total: total,
+		Page:  page,
+		Limit: limit,
+	}, nil
+}
+
 // Get returns a song by ID
 func (s *songService) Get(ctx context.Context, id int) (*Song, error) {
 	entSong, err := s.db.Song.Get(ctx, id)

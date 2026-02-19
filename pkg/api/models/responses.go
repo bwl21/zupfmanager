@@ -21,11 +21,12 @@ type ImportDirectoryRequest struct {
 
 // ImportResult represents the result of an import operation
 type ImportResult struct {
-	Filename string   `json:"filename" example:"song.abc"`
-	Title    string   `json:"title" example:"Amazing Grace"`
-	Action   string   `json:"action" example:"created"`
-	Changes  []string `json:"changes,omitempty" example:"title,genre"`
-	Error    string   `json:"error,omitempty" example:"file not found"`
+	Filename string             `json:"filename" example:"song.abc"`
+	Title    string             `json:"title" example:"Amazing Grace"`
+	Action   string             `json:"action" example:"created"`
+	Changes  []string           `json:"changes,omitempty" example:"title,genre"`
+	Error    string             `json:"error,omitempty" example:"file not found"`
+	Projects []ProjectReference `json:"projects,omitempty"`
 } // @name ImportResult
 
 // ImportResponse represents the response from import operations
@@ -42,6 +43,7 @@ type ImportSummary struct {
 	Updated   int `json:"updated" example:"2"`
 	Unchanged int `json:"unchanged" example:"1"`
 	Errors    int `json:"errors" example:"0"`
+	Missing   int `json:"missing" example:"0"`
 } // @name ImportSummary
 
 // HealthResponse represents the health check response
@@ -106,6 +108,8 @@ type ProjectReference struct {
 type SongListResponse struct {
 	Songs []SongResponse `json:"songs"`
 	Count int            `json:"count" example:"10"`
+	Page  int            `json:"page,omitempty" example:"1"`
+	Limit int            `json:"limit,omitempty" example:"25"`
 } // @name SongListResponse
 
 // GeneratePreviewRequest represents a request to generate preview PDFs

@@ -77,7 +77,13 @@ export const projectApi = {
 
 // Song API
 export const songApi = {
-  list: (): Promise<SongListResponse> => api.get('/api/v1/songs').then((res) => res.data),
+  list: (params?: { page?: number; limit?: number }): Promise<SongListResponse> => {
+    const query = new URLSearchParams()
+    if (params?.page) query.append('page', params.page.toString())
+    if (params?.limit) query.append('limit', params.limit.toString())
+    const qs = query.toString()
+    return api.get(`/api/v1/songs${qs ? '?' + qs : ''}`).then((res) => res.data)
+  },
 
   get: (id: number): Promise<SongResponse> =>
     api.get(`/api/v1/songs/${id}`).then((res) => res.data),

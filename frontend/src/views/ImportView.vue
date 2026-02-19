@@ -115,27 +115,31 @@
       <div class="p-6">
         <!-- Summary -->
         <div class="mb-6">
-          <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
-            <div class="text-center">
-              <div class="text-2xl font-bold text-gray-900">{{ lastImportResult.summary.total }}</div>
-              <div class="text-sm text-gray-500">Total</div>
-            </div>
-            <div class="text-center">
-              <div class="text-2xl font-bold text-green-600">{{ lastImportResult.summary.created }}</div>
-              <div class="text-sm text-gray-500">Created</div>
-            </div>
-            <div class="text-center">
-              <div class="text-2xl font-bold text-blue-600">{{ lastImportResult.summary.updated }}</div>
-              <div class="text-sm text-gray-500">Updated</div>
-            </div>
-            <div class="text-center">
-              <div class="text-2xl font-bold text-gray-600">{{ lastImportResult.summary.unchanged }}</div>
-              <div class="text-sm text-gray-500">Unchanged</div>
-            </div>
-            <div class="text-center">
-              <div class="text-2xl font-bold text-red-600">{{ lastImportResult.summary.errors }}</div>
-              <div class="text-sm text-gray-500">Errors</div>
-            </div>
+          <div class="grid grid-cols-2 md:grid-cols-6 gap-4">
+           <div class="text-center">
+             <div class="text-2xl font-bold text-gray-900">{{ lastImportResult.summary.total }}</div>
+             <div class="text-sm text-gray-500">Total</div>
+           </div>
+           <div class="text-center">
+             <div class="text-2xl font-bold text-green-600">{{ lastImportResult.summary.created }}</div>
+             <div class="text-sm text-gray-500">Created</div>
+           </div>
+           <div class="text-center">
+             <div class="text-2xl font-bold text-blue-600">{{ lastImportResult.summary.updated }}</div>
+             <div class="text-sm text-gray-500">Updated</div>
+           </div>
+           <div class="text-center">
+             <div class="text-2xl font-bold text-gray-600">{{ lastImportResult.summary.unchanged }}</div>
+             <div class="text-sm text-gray-500">Unchanged</div>
+           </div>
+           <div class="text-center">
+             <div class="text-2xl font-bold text-orange-600">{{ lastImportResult.summary.missing || 0 }}</div>
+             <div class="text-sm text-gray-500">Datei fehlt</div>
+           </div>
+           <div class="text-center">
+             <div class="text-2xl font-bold text-red-600">{{ lastImportResult.summary.errors }}</div>
+             <div class="text-sm text-gray-500">Errors</div>
+           </div>
           </div>
         </div>
 
@@ -150,17 +154,18 @@
             >
               <div class="flex-1">
                 <div class="flex items-center">
-                  <span class="font-medium text-gray-900">{{ result.title || result.filename }}</span>
+                  <span class="font-medium text-gray-900" :class="{ 'line-through text-gray-500': result.action === 'missing' }">{{ result.title || result.filename }}</span>
                   <span
                     :class="[
                       'ml-2 px-2 py-1 rounded-full text-xs font-medium',
                       result.action === 'created' ? 'bg-green-100 text-green-800' :
                       result.action === 'updated' ? 'bg-blue-100 text-blue-800' :
                       result.action === 'unchanged' ? 'bg-gray-100 text-gray-800' :
+                      result.action === 'missing' ? 'bg-orange-100 text-orange-800' :
                       'bg-red-100 text-red-800'
                     ]"
                   >
-                    {{ result.action }}
+                    {{ actionLabel[result.action] || result.action }}
                   </span>
                 </div>
                 <div class="text-sm text-gray-500">{{ result.filename }}</div>
@@ -169,6 +174,17 @@
                 </div>
                 <div v-if="result.error" class="text-xs text-red-600">
                   Error: {{ result.error }}
+                </div>
+                <div v-if="result.action === 'missing' && result.projects && result.projects.length > 0" class="mt-1 flex flex-wrap gap-1">
+                  <span class="text-xs text-gray-500 mr-1">Verwendet in:</span>
+                  <RouterLink
+                    v-for="proj in result.projects"
+                    :key="proj.id"
+                    :to="`/projects/${proj.id}`"
+                    class="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full bg-blue-100 text-blue-800 hover:bg-blue-200 transition-colors"
+                  >
+                    {{ proj.short_name }}
+                  </RouterLink>
                 </div>
               </div>
             </div>
@@ -232,13 +248,20 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, onMounted } from 'vue'
-import { useMutation, useQueryClient, useQuery } from '@tanstack/vue-query'
+import { ref, reactive, onMounted } from 'vue'
+import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { RouterLink } from 'vue-router'
 import { importApi } from '@/services/api'
 import type { ImportResponse } from '@/types/api'
 
 const queryClient = useQueryClient()
+
+const actionLabel: Record<string, string> = {
+  created: 'Erstellt',
+  updated: 'Aktualisiert',
+  unchanged: 'Unverändert',
+  missing: 'Datei fehlt',
+}
 
 // Form state
 const singleFileForm = reactive({
@@ -265,20 +288,15 @@ const loadLastImportPath = async () => {
 }
 
 // Load on mount
-onMounted(loadLastImportPath)
-
-// Load last import path on mount
 onMounted(async () => {
-  console.log('Component mounted, loading last import path...')
+  await loadLastImportPath()
   try {
     const result = await importApi.getLastImportPath()
-    console.log('Last import path API result:', result)
     if (result?.path && result.path.trim() !== '' && !directoryForm.directory_path) {
-      console.log('Setting directory path to:', result.path)
       directoryForm.directory_path = result.path
     }
   } catch (err) {
-    console.error('Failed to load last import path:', err)
+    // silently ignore - loadLastImportPath already handles display
   }
 })
 

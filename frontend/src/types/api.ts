@@ -113,9 +113,14 @@ export interface ImportDirectoryRequest {
 export interface ImportResult {
   filename: string
   title: string
-  action: 'created' | 'updated' | 'unchanged'
+  action: 'created' | 'updated' | 'unchanged' | 'missing'
   changes?: string[]
   error?: string
+  projects?: Array<{
+    id: number
+    title: string
+    short_name: string
+  }>
 }
 
 export interface ImportSummary {
@@ -124,6 +129,7 @@ export interface ImportSummary {
   updated: number
   unchanged: number
   errors: number
+  missing: number
 }
 
 export interface ImportResponse {
@@ -180,6 +186,8 @@ export interface SongResponse {
 export interface SongListResponse {
   songs: SongResponse[]
   count: number
+  page?: number
+  limit?: number
 }
 
 // Search Options
