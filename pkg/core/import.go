@@ -123,15 +123,23 @@ func (s *importService) ImportFile(ctx context.Context, file string) ImportResul
 		}
 		result.Action = "created"
 	} else {
-		// Update existing song
+		// Update existing song - only update fields that were found in the ABC file
+		updateQuery := existingSong.Update().SetTitle(metadata.Title)
+		
+		// Only update optional fields if they were found in the ABC file
+		if metadata.HasGenre {
+			updateQuery = updateQuery.SetGenre(metadata.Genre)
+		}
+		if metadata.HasCopyright {
+			updateQuery = updateQuery.SetCopyright(metadata.Copyright)
+		}
+		if metadata.HasTocinfo {
+			updateQuery = updateQuery.SetTocinfo(metadata.Tocinfo)
+		}
+		
 		changes := s.detectChanges(existingSong, metadata)
 		if len(changes) > 0 {
-			_, err = existingSong.Update().
-				SetTitle(metadata.Title).
-				SetGenre(metadata.Genre).
-				SetCopyright(metadata.Copyright).
-				SetTocinfo(metadata.Tocinfo).
-				Save(ctx)
+			_, err = updateQuery.Save(ctx)
 			if err != nil {
 				result.Error = fmt.Errorf("failed to update song: %w", err)
 				return result
@@ -148,10 +156,13 @@ func (s *importService) ImportFile(ctx context.Context, file string) ImportResul
 
 // ABCMetadata represents metadata extracted from an ABC file
 type ABCMetadata struct {
-	Title     string
-	Genre     string
-	Copyright string
-	Tocinfo   string
+	Title          string
+	Genre          string
+	Copyright      string
+	Tocinfo        string
+	HasGenre       bool // Indicates if Genre was found in the file
+	HasCopyright   bool // Indicates if Copyright was found in the file
+	HasTocinfo     bool // Indicates if Tocinfo was found in the file
 }
 
 // parseABCMetadata extracts metadata from ABC file content
@@ -165,22 +176,30 @@ func (s *importService) parseABCMetadata(content []byte) ABCMetadata {
 			metadata.Title = strings.TrimSpace(strings.TrimPrefix(line, "T:"))
 		} else if strings.HasPrefix(line, "Z:genre") {
 			metadata.Genre = strings.TrimSpace(strings.TrimPrefix(line, "Z:genre"))
+			metadata.HasGenre = true
 		} else if strings.HasPrefix(line, "Z:copyright") {
 			metadata.Copyright = strings.TrimSpace(strings.TrimPrefix(line, "Z:copyright"))
-		} else if metadata.Tocinfo == "" {
+			metadata.HasCopyright = true
+		} else if !metadata.HasTocinfo {
 			// Check for C:M: patterns
 			if strings.HasPrefix(line, "C:M: ") {
 				metadata.Tocinfo = strings.TrimSpace(strings.TrimPrefix(line, "C:M: "))
+				metadata.HasTocinfo = true
 			} else if strings.HasPrefix(line, "C:M:") {
 				metadata.Tocinfo = strings.TrimSpace(strings.TrimPrefix(line, "C:M:"))
+				metadata.HasTocinfo = true
 			} else if strings.HasPrefix(line, "C:M+T: ") {
 				metadata.Tocinfo = strings.TrimSpace(strings.TrimPrefix(line, "C:M+T: "))
+				metadata.HasTocinfo = true
 			} else if strings.HasPrefix(line, "C:M+T:") {
 				metadata.Tocinfo = strings.TrimSpace(strings.TrimPrefix(line, "C:M+T:"))
+				metadata.HasTocinfo = true
 			} else if strings.HasPrefix(line, "C:T+M: ") {
 				metadata.Tocinfo = strings.TrimSpace(strings.TrimPrefix(line, "C:T+M: "))
+				metadata.HasTocinfo = true
 			} else if strings.HasPrefix(line, "C:T+M:") {
 				metadata.Tocinfo = strings.TrimSpace(strings.TrimPrefix(line, "C:T+M:"))
+				metadata.HasTocinfo = true
 			}
 		}
 	}
@@ -194,19 +213,23 @@ func (s *importService) GetLastImportPath(ctx context.Context) (string, error) {
 }
 
 // detectChanges compares existing song with new metadata and returns list of changes
+// Only reports changes for fields that were found in the ABC file
 func (s *importService) detectChanges(existing *ent.Song, metadata ABCMetadata) []string {
 	changes := make([]string, 0)
 
 	if existing.Title != metadata.Title {
 		changes = append(changes, fmt.Sprintf("title: %s -> %s", existing.Title, metadata.Title))
 	}
-	if existing.Genre != metadata.Genre {
+	// Only report genre change if it was found in the ABC file
+	if metadata.HasGenre && existing.Genre != metadata.Genre {
 		changes = append(changes, fmt.Sprintf("genre: %s -> %s", existing.Genre, metadata.Genre))
 	}
-	if existing.Copyright != metadata.Copyright {
+	// Only report copyright change if it was found in the ABC file
+	if metadata.HasCopyright && existing.Copyright != metadata.Copyright {
 		changes = append(changes, fmt.Sprintf("copyright: %s -> %s", existing.Copyright, metadata.Copyright))
 	}
-	if existing.Tocinfo != metadata.Tocinfo {
+	// Only report tocinfo change if it was found in the ABC file
+	if metadata.HasTocinfo && existing.Tocinfo != metadata.Tocinfo {
 		changes = append(changes, fmt.Sprintf("tocinfo: %s -> %s", existing.Tocinfo, metadata.Tocinfo))
 	}
 
