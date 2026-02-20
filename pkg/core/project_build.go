@@ -7,13 +7,13 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
-	"dario.cat/mergo"
 	"github.com/bwl21/zupfmanager/internal/ent"
 	"github.com/bwl21/zupfmanager/internal/ent/projectsong"
 	"github.com/bwl21/zupfmanager/internal/htmlpdf"
@@ -593,13 +593,16 @@ func (s *projectService) buildSong(ctx context.Context, abcFileDir, outputDir st
 	fc = bytes.ReplaceAll(fc, []byte("#{the_index}"), []byte(fmt.Sprintf("%02d", songIndex)))
 	fc = bytes.ReplaceAll(fc, []byte("#{sampleId}"), []byte(projectSampleId))
 
-	var finalConfig map[string]any
-	err = json.Unmarshal(fc, &finalConfig)
+	var projectConfig map[string]any
+	err = json.Unmarshal(fc, &projectConfig)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal project config: %w", err)
 	}
 
-	err = mergo.Merge(&finalConfig, fileConfig)
+	// 3. finalConfig = Kopie von fileConfig
+	finalConfig := maps.Clone(fileConfig) // Go 1.21+
+	// 4. projectConfig rekursiv drüber mergen (Project gewinnt)
+	deepMerge(finalConfig, projectConfig)
 	if err != nil {
 		return fmt.Errorf("failed to merge config: %w", err)
 	}
@@ -661,6 +664,30 @@ func (s *projectService) buildSong(ctx context.Context, abcFileDir, outputDir st
 	}
 
 	return nil
+}
+
+func deepMerge(dst, src map[string]any) {
+	for k, sv := range src {
+		dv, exists := dst[k]
+
+		// Nil dst → Erstellen
+		if !exists {
+			dst[k] = sv
+			continue
+		}
+
+		// Beide Maps → Rekursiv
+		dmap, dok := dv.(map[string]any)
+		smap, sok := sv.(map[string]any)
+		if dok && sok {
+			deepMerge(dmap, smap)
+			dst[k] = dmap
+			continue
+		}
+
+		// Sonst: src gewinnt
+		dst[k] = sv
+	}
 }
 
 // buildSongHTML handles the HTML to PDF conversion (new functionality)
@@ -866,7 +893,7 @@ func (s *projectService) copyFile(src, dst string) error {
 // sanitizePDF cleans and optimizes a PDF file
 func sanitizePDF(inputPath, outputPath string) error {
 	// Log the start of sanitization
-	slog.Info("starting PDF sanitization",
+	slog.Debug("starting PDF sanitization",
 		"input", inputPath,
 		"output", outputPath,
 		"size_before", getFileSize(inputPath))
@@ -879,7 +906,7 @@ func sanitizePDF(inputPath, outputPath string) error {
 	conf.Eol = "\n"                                     // Use standard newline
 
 	// Log the configuration
-	slog.Info("PDF optimization configuration",
+	slog.Debug("PDF optimization configuration",
 		"validation_mode", conf.ValidationMode,
 		"write_object_stream", conf.WriteObjectStream,
 		"write_xref_stream", conf.WriteXRefStream)
@@ -896,7 +923,7 @@ func sanitizePDF(inputPath, outputPath string) error {
 			"error", err,
 			"duration", duration)
 	} else {
-		slog.Info("PDF sanitization successful",
+		slog.Debug("PDF sanitization successful",
 			"input", inputPath,
 			"output", outputPath,
 			"size_before", getFileSize(inputPath),

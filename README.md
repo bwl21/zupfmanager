@@ -396,46 +396,74 @@ The test suite integrates seamlessly with CI/CD pipelines:
 
 #### Using GoLand
 
-1. **Setting Up Debug Configuration**
-   - Click on "Add Configuration..." in the top toolbar
-   - Click "+" and select "Go Build"
-   - Configure the run configuration:
-     - Name: `Debug Zupfmanager`
-     - Run kind: `Directory`
-     - Directory: Select the project root directory
-     - Working directory: Select the project root directory
-     - Program arguments: `project build 1 --abc-file-dir ./testdata --output-dir ./output`
-     - Environment: `DEBUG=1`
+1. **Setting Up Debug Configuration for CLI Commands**
+    - Click on "Add Configuration..." in the top toolbar
+    - Click "+" and select "Go Build"
+    - Configure the run configuration:
+      - Name: `Debug Zupfmanager`
+      - Run kind: `Directory`
+      - Directory: Select the project root directory
+      - Working directory: Select the project root directory
+      - Program arguments: `project build 1 --abc-file-dir ./testdata --output-dir ./output`
+      - Environment: `DEBUG=1`
 
-2. **Using the Debugger**
-   - Set breakpoints by clicking in the gutter next to the line numbers
-   - Start debugging by clicking the bug icon or pressing `Shift + F9`
-   - Use the debug toolbar to:
-     - Step over (F8)
-     - Step into (F7)
-     - Step out (Shift + F8)
-     - Resume program (F9)
-     - Stop (Ctrl+F2)
+2. **Setting Up Debug Configuration for API Server with Frontend Development**
+    - Click on "Add Configuration..." in the top toolbar
+    - Click "+" and select "Go Build"
+    - Configure the run configuration:
+      - Name: `Debug API with Frontend`
+      - Run kind: `File`
+      - Files: Select `main.go`
+      - Working directory: Select the project root directory
+      - Program arguments: `api --frontend frontend/dist`
+      - Run after build: ✓ (checked)
+    - **Important**: Do NOT pass `--debug-frontend` flag - just specify the frontend path
+    - The auto-detection will find the frontend files
 
-3. **Debugging Features**
-   - **Watches**: Add variables to watch in the "Watches" panel
-   - **Variables**: Inspect all variables in the current scope
-   - **Debug Console**: Execute code in the current context
-   - **Evaluate Expression**: Select code and press Alt+F8 to evaluate
-   - **Conditional Breakpoints**: Right-click a breakpoint to add conditions
+3. **Frontend Development with Hot Reload**
+    - In a separate terminal, run:
+      ```bash
+      cd frontend
+      npm run dev
+      ```
+    - This starts the Vite dev server on `http://localhost:5173`
+    - Frontend changes will hot-reload automatically
+    - The dev server proxies API calls to `http://localhost:8080`
+    
+    **Note**: When debugging in GoLand:
+    - GoLand will serve the external frontend from `frontend/dist`
+    - Vite dev server (`npm run dev`) provides hot reload during development
+    - API endpoints are available at `http://localhost:8080/api`
 
-4. **Remote Debugging**
-   - Create a new "Go Remote" configuration
-   - Start the application with Delve:
-     ```bash
-     dlv debug --headless --listen=:2345 --api-version=2 --accept-multiclient . -- project build 1
-     ```
-   - Connect from GoLand using the remote configuration
+4. **Using the Debugger**
+    - Set breakpoints by clicking in the gutter next to the line numbers
+    - Start debugging by clicking the bug icon or pressing `Shift + F9`
+    - Use the debug toolbar to:
+      - Step over (F8)
+      - Step into (F7)
+      - Step out (Shift + F8)
+      - Resume program (F9)
+      - Stop (Ctrl+F2)
 
-5. **Debugging Tests**
-   - Right-click on a test file or test function
-   - Select "Debug 'Test...'"
-   - Use the same debugging features as with the main application
+5. **Debugging Features**
+    - **Watches**: Add variables to watch in the "Watches" panel
+    - **Variables**: Inspect all variables in the current scope
+    - **Debug Console**: Execute code in the current context
+    - **Evaluate Expression**: Select code and press Alt+F8 to evaluate
+    - **Conditional Breakpoints**: Right-click a breakpoint to add conditions
+
+6. **Remote Debugging**
+    - Create a new "Go Remote" configuration
+    - Start the application with Delve:
+      ```bash
+      dlv debug --headless --listen=:2345 --api-version=2 --accept-multiclient . -- api --frontend frontend/dist
+      ```
+    - Connect from GoLand using the remote configuration
+
+7. **Debugging Tests**
+    - Right-click on a test file or test function
+    - Select "Debug 'Test...'"
+    - Use the same debugging features as with the main application
 
 #### Using VS Code
 
