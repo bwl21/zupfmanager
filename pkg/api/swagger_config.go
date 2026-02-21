@@ -46,7 +46,7 @@ func (s *Server) swaggerConfig(c *gin.Context) {
 
 func getSwaggerPaths() map[string]interface{} {
 	return map[string]interface{}{
-		"/health": map[string]interface{}{
+		"/api/health": map[string]interface{}{
 			"get": map[string]interface{}{
 				"tags":        []string{"health"},
 				"summary":     "Health check",

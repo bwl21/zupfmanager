@@ -387,7 +387,7 @@ func (s *Server) openDirectory(c *gin.Context) {
 // @Tags health
 // @Produce json
 // @Success 200 {object} map[string]string
-// @Router /health [get]
+// @Router /api/health [get]
 func (s *Server) healthCheck(c *gin.Context) {
 	version := s.version
 	if version == "" {
