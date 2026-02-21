@@ -18,7 +18,7 @@
               </svg>
             </div>
           </div>
-          <div class="ml-4">
+          <div class="ml-6">
             <p class="text-sm font-medium text-gray-500">Total Projects</p>
             <p class="text-2xl font-semibold text-gray-900">{{ projectsData?.count || 0 }}</p>
           </div>
@@ -40,7 +40,7 @@
               </svg>
             </div>
           </div>
-          <div class="ml-4">
+          <div class="ml-6">
             <p class="text-sm font-medium text-gray-500">Total Songs</p>
             <p class="text-2xl font-semibold text-gray-900">{{ songsData?.count || 0 }}</p>
           </div>
@@ -62,7 +62,7 @@
               </svg>
             </div>
           </div>
-          <div class="ml-4">
+          <div class="ml-6">
             <p class="text-sm font-medium text-gray-500">API Status</p>
             <p class="text-2xl font-semibold" :class="healthData?.status === 'ok' ? 'text-green-600' : 'text-red-600'">
               {{ healthData?.status === 'ok' ? 'Online' : 'Offline' }}
@@ -88,7 +88,7 @@
             to="/projects"
             class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
           >
-            <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center mr-4">
+            <div class="flex-shrink-0 w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center mr-6">
               <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
               </svg>
@@ -103,7 +103,7 @@
             to="/import"
             class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
           >
-            <div class="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center mr-4">
+            <div class="flex-shrink-0 w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center mr-6">
               <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
               </svg>
@@ -118,7 +118,7 @@
             to="/songs"
             class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
           >
-            <div class="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center mr-4">
+            <div class="flex-shrink-0 w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center mr-6">
               <svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
@@ -134,7 +134,7 @@
             target="_blank"
             class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
           >
-            <div class="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center mr-4">
+            <div class="flex-shrink-0 w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center mr-6">
               <svg class="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
               </svg>
