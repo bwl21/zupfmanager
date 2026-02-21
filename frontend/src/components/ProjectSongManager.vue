@@ -66,6 +66,25 @@
           {{ sortDir === 'asc' ? '↑' : '↓' }}
         </button>
         <select
+          v-model="priorityFilter"
+          class="text-sm border border-gray-300 rounded-md px-2 py-1.5 focus:ring-indigo-500 focus:border-indigo-500"
+        >
+          <option value="">Alle Prioritäten</option>
+          <option value="1">Priorität 1</option>
+          <option value="2">Priorität 2</option>
+          <option value="3">Priorität 3</option>
+          <option value="4">Priorität 4</option>
+        </select>
+        <select
+          v-model="genreFilter"
+          class="text-sm border border-gray-300 rounded-md px-2 py-1.5 focus:ring-indigo-500 focus:border-indigo-500"
+        >
+          <option value="">Alle Genres</option>
+          <option v-for="genre in uniqueGenres" :key="genre" :value="genre">
+            {{ genre }}
+          </option>
+        </select>
+        <select
           v-model="difficultyFilter"
           class="text-sm border border-gray-300 rounded-md px-2 py-1.5 focus:ring-indigo-500 focus:border-indigo-500"
         >
@@ -80,7 +99,7 @@
       <!-- Count -->
       <div class="text-sm text-gray-500">
         {{ filteredAndSortedSongs.length }} von {{ projectSongs.length }} Songs
-        <template v-if="filterText || difficultyFilter"> (gefiltert)</template>
+        <template v-if="filterText || priorityFilter || genreFilter || difficultyFilter"> (gefiltert)</template>
       </div>
 
       <!-- Table -->
@@ -313,6 +332,8 @@ const previewingSong = ref<ProjectSongResponse | null>(null)
 const filterText = ref('')
 const sortBy = ref<'title' | 'difficulty' | 'priority' | 'genre'>('title')
 const sortDir = ref<'asc' | 'desc'>('asc')
+const priorityFilter = ref('')
+const genreFilter = ref('')
 const difficultyFilter = ref('')
 
 // Inline genre editing state
@@ -359,6 +380,17 @@ const filteredAndSortedSongs = computed(() => {
       const filename = (ps.song?.filename || '').toLowerCase()
       return title.includes(q) || filename.includes(q)
     })
+  }
+
+  // Priority filter
+  if (priorityFilter.value) {
+    const priority = parseInt(priorityFilter.value)
+    songs = songs.filter(ps => ps.priority === priority)
+  }
+
+  // Genre filter
+  if (genreFilter.value) {
+    songs = songs.filter(ps => ps.song?.genre === genreFilter.value)
   }
 
   // Difficulty filter
