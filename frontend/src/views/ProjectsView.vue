@@ -14,49 +14,58 @@
       </button>
     </div>
 
-    <!-- Projects Grid -->
-    <div v-if="data?.projects.length" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      <div
-        v-for="project in data.projects"
-        :key="project.id"
-        class="bg-white rounded-lg shadow hover:shadow-md transition-shadow cursor-pointer"
-        @click="$router.push(`/projects/${project.id}`)"
-      >
-        <div class="p-6">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-lg font-semibold text-gray-900">{{ project.title }}</h3>
-            <div class="flex gap-4">
-              <button
-                @click.stop="editProject(project)"
-                class="text-gray-400 hover:text-blue-600 transition-colors"
-              >
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
-              </button>
-              <button
-                @click.stop="deleteProject(project.id)"
-                class="text-gray-400 hover:text-red-600 transition-colors"
-              >
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-              </button>
-            </div>
-          </div>
-          <p class="text-sm text-gray-600 mb-2">Short name: {{ project.short_name }}</p>
-          <div class="flex items-center text-sm text-gray-500">
-            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-            </svg>
-            Project ID: {{ project.id }}
-          </div>
-        </div>
-      </div>
-    </div>
+    <!-- Filter/Sort Toolbar -->
+     <div class="flex flex-wrap gap-2 items-center bg-white rounded-lg shadow px-4 py-3">
+       <input
+         v-model="projectFilterText"
+         type="text"
+         placeholder="Projects filtern..."
+         class="flex-1 min-w-[180px] px-3 py-1.5 text-sm border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+       />
+     </div>
 
-    <!-- Empty State -->
-    <div v-else-if="!isLoading" class="text-center py-12">
+     <!-- Projects Grid -->
+     <div v-if="filteredProjects.length" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+       <div
+         v-for="project in filteredProjects"
+         :key="project.id"
+         class="bg-white rounded-lg shadow hover:shadow-md transition-shadow"
+       >
+         <div class="p-6 cursor-pointer" @click="$router.push(`/projects/${project.id}`)">
+           <div class="flex items-center justify-between mb-4">
+             <h3 class="text-lg font-semibold text-gray-900">{{ project.title }}</h3>
+             <div class="flex gap-4">
+               <button
+                 @click.stop="editProject(project)"
+                 class="text-gray-400 hover:text-blue-600 transition-colors"
+               >
+                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                 </svg>
+               </button>
+               <button
+                 @click.stop="deleteProject(project.id)"
+                 class="text-gray-400 hover:text-red-600 transition-colors"
+               >
+                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                 </svg>
+               </button>
+             </div>
+           </div>
+           <p class="text-sm text-gray-600 mb-2">Short name: {{ project.short_name }}</p>
+           <div class="flex items-center text-sm text-gray-500">
+             <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+             </svg>
+             Project ID: {{ project.id }}
+           </div>
+         </div>
+       </div>
+     </div>
+
+    <!-- Empty State (no projects) -->
+    <div v-else-if="!isLoading && !data?.projects.length" class="text-center py-12">
       <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
       </svg>
@@ -189,7 +198,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import { projectApi } from '@/services/api'
 import type { ProjectResponse, CreateProjectRequest, UpdateProjectRequest } from '@/types/api'
@@ -203,6 +212,23 @@ const { confirm } = useConfirm()
 const { data, isLoading, error } = useQuery({
   queryKey: ['projects'],
   queryFn: projectApi.list
+})
+
+// Filter state
+const projectFilterText = ref('')
+
+// Filtered projects
+const filteredProjects = computed(() => {
+  if (!data.value?.projects) return []
+
+  const q = projectFilterText.value.toLowerCase()
+  if (!q) return data.value.projects
+
+  return data.value.projects.filter(p => {
+    const title = (p.title || '').toLowerCase()
+    const shortName = (p.short_name || '').toLowerCase()
+    return title.includes(q) || shortName.includes(q)
+  })
 })
 
 // Modal state

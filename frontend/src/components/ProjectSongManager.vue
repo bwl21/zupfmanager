@@ -1,18 +1,30 @@
 <template>
   <div class="space-y-4">
     <!-- Header with Add Song Button -->
-    <div class="flex justify-between items-center">
-      <h3 class="text-lg font-medium text-gray-900">Songs in Project</h3>
-      <button
-        @click="showAddSongModal = true"
-        class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-      >
-        <svg class="-ml-1 mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-        </svg>
-        Add Song
-      </button>
-    </div>
+     <div class="flex justify-between items-center">
+       <h3 class="text-lg font-medium text-gray-900">Songs in Project</h3>
+       <div class="flex gap-2">
+         <button
+           @click="exportPDF"
+           class="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+           title="Export as PDF"
+         >
+           <svg class="-ml-1 mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+           </svg>
+           PDF
+         </button>
+         <button
+           @click="showAddSongModal = true"
+           class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+         >
+           <svg class="-ml-1 mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+           </svg>
+           Add Song
+         </button>
+       </div>
+     </div>
 
     <!-- Loading State -->
     <div v-if="isLoading" class="flex justify-center py-8">
@@ -35,71 +47,112 @@
     <!-- Songs Table -->
     <template v-else-if="projectSongs.length > 0">
       <!-- Sort/Filter toolbar -->
-      <div class="flex flex-wrap gap-3 items-center bg-white rounded-lg shadow px-4 py-3">
-        <div class="relative flex-1 min-w-[180px]">
-          <div class="absolute inset-y-0 left-0 pl-2 flex items-center pointer-events-none">
-            <svg class="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
+      <div class="flex flex-col gap-3 bg-white rounded-lg shadow px-4 py-3">
+        <!-- Search & Sort Row -->
+        <div class="flex flex-wrap gap-3 items-center">
+          <div class="relative flex-1 min-w-[180px]">
+            <div class="absolute inset-y-0 left-0 pl-2 flex items-center pointer-events-none">
+              <svg class="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </div>
+            <input
+              v-model="filterText"
+              type="text"
+              placeholder="Songs filtern..."
+              class="block w-full pl-8 pr-3 py-1.5 text-sm border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500"
+            />
           </div>
+          <select
+            v-model="sortBy"
+            class="text-sm border border-gray-300 rounded-md px-2 py-1.5 focus:ring-indigo-500 focus:border-indigo-500"
+          >
+            <option value="title">Titel</option>
+            <option value="difficulty">Schwierigkeit</option>
+            <option value="priority">Priorität</option>
+            <option value="genre">Genre</option>
+            <option value="copyright">Copyright</option>
+          </select>
+          <button
+            @click="toggleSortDir"
+            class="inline-flex items-center px-2 py-1.5 border border-gray-300 rounded-md text-sm text-gray-600 hover:bg-gray-50 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            :title="sortDir === 'asc' ? 'Aufsteigend' : 'Absteigend'"
+          >
+            {{ sortDir === 'asc' ? '↑' : '↓' }}
+          </button>
+        </div>
+
+        <!-- Priority Filter (Multi-select) -->
+        <div class="flex flex-wrap gap-2 items-center">
+          <span class="text-xs font-medium text-gray-700">Priorität:</span>
+          <div class="flex flex-wrap gap-2">
+            <label v-for="p in [1, 2, 3, 4]" :key="p" class="flex items-center gap-2">
+              <input
+                type="checkbox"
+                :value="p.toString()"
+                :checked="priorityFilters.includes(p.toString())"
+                @change="togglePriorityFilter(p.toString())"
+                class="rounded border-gray-300"
+              />
+              <span class="text-sm text-gray-600">{{ p }}</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Genre Filter (Multi-select) -->
+        <div class="flex flex-wrap gap-2 items-center">
+          <span class="text-xs font-medium text-gray-700">Genre:</span>
+          <div class="flex flex-wrap gap-2">
+            <label v-for="genre in uniqueGenres" :key="genre" class="flex items-center gap-2">
+              <input
+                type="checkbox"
+                :value="genre"
+                :checked="genreFilters.includes(genre)"
+                @change="toggleGenreFilter(genre)"
+                class="rounded border-gray-300"
+              />
+              <span class="text-xs px-2 py-0.5 rounded-full" :class="getGenreColor(genre)">
+                {{ genre }}
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Difficulty Filter (Multi-select) -->
+        <div class="flex flex-wrap gap-2 items-center">
+          <span class="text-xs font-medium text-gray-700">Schwierigkeit:</span>
+          <div class="flex flex-wrap gap-2">
+            <label v-for="diff in ['easy', 'medium', 'hard', 'expert']" :key="diff" class="flex items-center gap-2">
+              <input
+                type="checkbox"
+                :value="diff"
+                :checked="difficultyFilters.includes(diff)"
+                @change="toggleDifficultyFilter(diff)"
+                class="rounded border-gray-300"
+              />
+              <span class="text-xs px-2 py-0.5 rounded-full" :class="getDifficultyColor(diff)">
+                {{ diff }}
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Copyright Filter -->
+        <div class="flex flex-wrap gap-2 items-center">
+          <span class="text-xs font-medium text-gray-700">Copyright:</span>
           <input
-            v-model="filterText"
+            v-model="copyrightFilter"
             type="text"
-            placeholder="Songs filtern..."
-            class="block w-full pl-8 pr-3 py-1.5 text-sm border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500"
+            placeholder="Filtern..."
+            class="flex-1 min-w-[180px] text-sm border border-gray-300 rounded-md px-2 py-1.5 focus:ring-indigo-500 focus:border-indigo-500"
           />
         </div>
-        <select
-          v-model="sortBy"
-          class="text-sm border border-gray-300 rounded-md px-2 py-1.5 focus:ring-indigo-500 focus:border-indigo-500"
-        >
-          <option value="title">Titel</option>
-          <option value="difficulty">Schwierigkeit</option>
-          <option value="priority">Priorität</option>
-          <option value="genre">Genre</option>
-        </select>
-        <button
-          @click="toggleSortDir"
-          class="inline-flex items-center px-2 py-1.5 border border-gray-300 rounded-md text-sm text-gray-600 hover:bg-gray-50 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-          :title="sortDir === 'asc' ? 'Aufsteigend' : 'Absteigend'"
-        >
-          {{ sortDir === 'asc' ? '↑' : '↓' }}
-        </button>
-        <select
-          v-model="priorityFilter"
-          class="text-sm border border-gray-300 rounded-md px-2 py-1.5 focus:ring-indigo-500 focus:border-indigo-500"
-        >
-          <option value="">Alle Prioritäten</option>
-          <option value="1">Priorität 1</option>
-          <option value="2">Priorität 2</option>
-          <option value="3">Priorität 3</option>
-          <option value="4">Priorität 4</option>
-        </select>
-        <select
-          v-model="genreFilter"
-          class="text-sm border border-gray-300 rounded-md px-2 py-1.5 focus:ring-indigo-500 focus:border-indigo-500"
-        >
-          <option value="">Alle Genres</option>
-          <option v-for="genre in uniqueGenres" :key="genre" :value="genre">
-            {{ genre }}
-          </option>
-        </select>
-        <select
-          v-model="difficultyFilter"
-          class="text-sm border border-gray-300 rounded-md px-2 py-1.5 focus:ring-indigo-500 focus:border-indigo-500"
-        >
-          <option value="">Alle Schwierigkeiten</option>
-          <option value="easy">easy</option>
-          <option value="medium">medium</option>
-          <option value="hard">hard</option>
-          <option value="expert">expert</option>
-        </select>
       </div>
 
       <!-- Count -->
       <div class="text-sm text-gray-500">
         {{ filteredAndSortedSongs.length }} von {{ projectSongs.length }} Songs
-        <template v-if="filterText || priorityFilter || genreFilter || difficultyFilter"> (gefiltert)</template>
+        <template v-if="filterText || priorityFilters.length || genreFilters.length || difficultyFilters.length || copyrightFilter"> (gefiltert)</template>
       </div>
 
       <!-- Table -->
@@ -112,6 +165,9 @@
               </th>
               <th @click="setSortBy('genre')" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden sm:table-cell cursor-pointer hover:text-gray-700 select-none">
                 Genre {{ sortBy === 'genre' ? (sortDir === 'asc' ? '↑' : '↓') : '' }}
+              </th>
+              <th @click="setSortBy('copyright')" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell cursor-pointer hover:text-gray-700 select-none">
+                Copyright {{ sortBy === 'copyright' ? (sortDir === 'asc' ? '↑' : '↓') : '' }}
               </th>
               <th @click="setSortBy('difficulty')" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700 select-none">
                 Schwierigkeit {{ sortBy === 'difficulty' ? (sortDir === 'asc' ? '↑' : '↓') : '' }}
@@ -146,33 +202,60 @@
                 <p v-if="ps.comment" class="mt-1 text-sm text-gray-500 italic">{{ ps.comment }}</p>
               </td>
 
-              <!-- Genre (inline editable) -->
+              <!-- Genre (inline editable, colored chips) -->
               <td class="px-4 py-3 hidden sm:table-cell">
                 <template v-if="editingGenreId === ps.song_id">
-                  <input
-                    ref="genreInputRef"
-                    v-model="editingGenreValue"
-                    list="psm-genre-suggestions"
-                    class="w-full px-2 py-1 text-sm border border-blue-400 rounded focus:outline-none focus:ring-1 focus:ring-blue-500"
-                    @blur="saveGenre(ps)"
-                    @keydown.enter="($event.target as HTMLInputElement).blur()"
-                    @keydown.escape="cancelEditGenre"
-                  />
+                  <div class="relative">
+                    <button
+                      @click="toggleGenreDropdown"
+                      class="w-full px-2 py-1 text-sm border border-blue-400 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 text-left bg-white flex items-center justify-between"
+                    >
+                      <span :class="editingGenreValue ? getGenreColor(editingGenreValue) + ' px-2 py-0.5 rounded-full text-xs font-medium' : 'text-gray-500'">
+                        {{ editingGenreValue || '– keine –' }}
+                      </span>
+                      <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                      </svg>
+                    </button>
+                    <div
+                      v-if="showGenreDropdown"
+                      class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-300 rounded shadow-lg z-10 p-2 flex flex-wrap gap-2"
+                    >
+                      <button
+                        class="px-3 py-1 text-xs border border-gray-300 rounded-full hover:bg-gray-100 transition-colors"
+                        @click="selectGenre('')"
+                      >
+                        – keine –
+                      </button>
+                      <button
+                        v-for="genre in uniqueGenres"
+                        :key="genre"
+                        :class="getGenreColor(genre) + ' px-3 py-1 text-xs font-medium rounded-full transition-opacity hover:opacity-80'"
+                        @click="selectGenre(genre)"
+                      >
+                        {{ genre }}
+                      </button>
+                    </div>
+                  </div>
                 </template>
                 <template v-else>
                   <span
                     @click="startEditGenre(ps)"
-                    class="inline-flex items-center gap-1 cursor-pointer px-2 py-1 rounded hover:bg-gray-100 transition-colors"
+                    class="inline-flex items-center gap-1 cursor-pointer px-3 py-1 rounded-full text-xs font-medium transition-colors"
+                    :class="getGenreColor(ps.song?.genre)"
                     title="Klicken zum Bearbeiten"
                   >
-                    <span :class="ps.song?.genre ? 'text-gray-900' : 'text-gray-400 italic'">
-                      {{ ps.song?.genre || 'Kein Genre' }}
-                    </span>
-                    <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    {{ ps.song?.genre || '–' }}
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                     </svg>
                   </span>
                 </template>
+              </td>
+
+              <!-- Copyright -->
+              <td class="px-4 py-3 hidden md:table-cell text-sm text-gray-600">
+                {{ ps.song?.copyright || '–' }}
               </td>
 
               <!-- Difficulty -->
@@ -243,11 +326,6 @@
             </tr>
           </tbody>
         </table>
-
-        <!-- Datalist for genre suggestions -->
-        <datalist id="psm-genre-suggestions">
-          <option v-for="genre in uniqueGenres" :key="genre" :value="genre" />
-        </datalist>
       </div>
     </template>
 
@@ -304,6 +382,8 @@ import { projectSongApi, projectApi, songApi } from '@/services/api'
 import { useMutation } from '@tanstack/vue-query'
 import type { ProjectSongResponse, ProjectResponse } from '@/types/api'
 import { useToast, useConfirm } from '@/stores/toast'
+import { jsPDF } from 'jspdf'
+import autoTable from 'jspdf-autotable'
 import AddSongModal from './AddSongModal.vue'
 import EditProjectSongModal from './EditProjectSongModal.vue'
 import PreviewModal from './PreviewModal.vue'
@@ -330,35 +410,64 @@ const previewingSong = ref<ProjectSongResponse | null>(null)
 
 // Sort & Filter state
 const filterText = ref('')
-const sortBy = ref<'title' | 'difficulty' | 'priority' | 'genre'>('title')
+const sortBy = ref<'title' | 'difficulty' | 'priority' | 'genre' | 'copyright'>('title')
 const sortDir = ref<'asc' | 'desc'>('asc')
-const priorityFilter = ref('')
-const genreFilter = ref('')
-const difficultyFilter = ref('')
+const priorityFilters = ref<string[]>([])
+const genreFilters = ref<string[]>([])
+const difficultyFilters = ref<string[]>([])
+const copyrightFilter = ref('')
 
 // Inline genre editing state
 const editingGenreId = ref<number | null>(null)
 const editingGenreValue = ref('')
 const genreInputRef = ref<HTMLInputElement[] | null>(null)
+const showGenreDropdown = ref(false)
 
 const toggleSortDir = () => {
   sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
 }
 
 const setSortBy = (column: typeof sortBy.value) => {
-  if (sortBy.value === column) {
-    toggleSortDir()
-  } else {
-    sortBy.value = column
-    sortDir.value = 'asc'
-  }
-}
+   if (sortBy.value === column) {
+     toggleSortDir()
+   } else {
+     sortBy.value = column
+     sortDir.value = 'asc'
+   }
+ }
+
+ const togglePriorityFilter = (priority: string) => {
+   const idx = priorityFilters.value.indexOf(priority)
+   if (idx > -1) {
+     priorityFilters.value.splice(idx, 1)
+   } else {
+     priorityFilters.value.push(priority)
+   }
+ }
+
+ const toggleGenreFilter = (genre: string) => {
+   const idx = genreFilters.value.indexOf(genre)
+   if (idx > -1) {
+     genreFilters.value.splice(idx, 1)
+   } else {
+     genreFilters.value.push(genre)
+   }
+ }
+
+ const toggleDifficultyFilter = (difficulty: string) => {
+   const idx = difficultyFilters.value.indexOf(difficulty)
+   if (idx > -1) {
+     difficultyFilters.value.splice(idx, 1)
+   } else {
+     difficultyFilters.value.push(difficulty)
+   }
+ }
 
 // Difficulty order for sorting
 const difficultyOrder: Record<string, number> = { easy: 0, medium: 1, hard: 2, expert: 3 }
 
 // Predefined genre options
-const predefinedGenres = ['altchr', 'neuchr', 'saek', 'klass']
+const predefinedGenres = ['altchr', 'neuchr', 'saek', 'klass', 'trad']
 
 // Computed: unique genres for datalist (predefined + existing)
 const uniqueGenres = computed(() => {
@@ -382,23 +491,32 @@ const filteredAndSortedSongs = computed(() => {
     })
   }
 
-  // Priority filter
-  if (priorityFilter.value) {
-    const priority = parseInt(priorityFilter.value)
-    songs = songs.filter(ps => ps.priority === priority)
+  // Priority filter (OR logic within filter)
+  if (priorityFilters.value.length > 0) {
+    const priorities = priorityFilters.value.map(p => parseInt(p))
+    songs = songs.filter(ps => priorities.includes(ps.priority))
   }
 
-  // Genre filter
-  if (genreFilter.value) {
-    songs = songs.filter(ps => ps.song?.genre === genreFilter.value)
+  // Genre filter (OR logic within filter)
+  if (genreFilters.value.length > 0) {
+    songs = songs.filter(ps => genreFilters.value.includes(ps.song?.genre || ''))
   }
 
-  // Difficulty filter
-  if (difficultyFilter.value) {
-    songs = songs.filter(ps => ps.difficulty === difficultyFilter.value)
+  // Difficulty filter (OR logic within filter)
+  if (difficultyFilters.value.length > 0) {
+    songs = songs.filter(ps => difficultyFilters.value.includes(ps.difficulty))
   }
 
-  // Sort
+   // Copyright filter
+   if (copyrightFilter.value) {
+     const q = copyrightFilter.value.toLowerCase()
+     songs = songs.filter(ps => {
+       const copyright = (ps.song?.copyright || '').toLowerCase()
+       return copyright.includes(q)
+     })
+   }
+
+   // Sort
   songs.sort((a, b) => {
     let cmp = 0
     switch (sortBy.value) {
@@ -409,12 +527,18 @@ const filteredAndSortedSongs = computed(() => {
         break
       }
       case 'genre': {
-        const gA = a.song?.genre || ''
-        const gB = b.song?.genre || ''
-        cmp = gA.localeCompare(gB, 'de', { sensitivity: 'base' })
-        break
-      }
-      case 'difficulty':
+         const gA = a.song?.genre || ''
+         const gB = b.song?.genre || ''
+         cmp = gA.localeCompare(gB, 'de', { sensitivity: 'base' })
+         break
+       }
+       case 'copyright': {
+         const cA = a.song?.copyright || ''
+         const cB = b.song?.copyright || ''
+         cmp = cA.localeCompare(cB, 'de', { sensitivity: 'base' })
+         break
+       }
+       case 'difficulty':
         cmp = (difficultyOrder[a.difficulty] ?? 99) - (difficultyOrder[b.difficulty] ?? 99)
         break
       case 'priority':
@@ -443,20 +567,31 @@ const navigateToProject = async (projectId: number) => {
 
 // Inline genre editing
 function startEditGenre(ps: ProjectSongResponse) {
-  if (!ps.song) return
-  editingGenreId.value = ps.song_id
-  editingGenreValue.value = ps.song.genre || ''
-  nextTick(() => {
-    if (genreInputRef.value && genreInputRef.value.length > 0) {
-      genreInputRef.value[0].focus()
-    }
-  })
-}
+   if (!ps.song) return
+   editingGenreId.value = ps.song_id
+   editingGenreValue.value = ps.song.genre || ''
+   showGenreDropdown.value = false
+ }
 
-function cancelEditGenre() {
-  editingGenreId.value = null
-  editingGenreValue.value = ''
-}
+ function cancelEditGenre() {
+   editingGenreId.value = null
+   editingGenreValue.value = ''
+   showGenreDropdown.value = false
+ }
+
+ function toggleGenreDropdown() {
+   showGenreDropdown.value = !showGenreDropdown.value
+ }
+
+ function selectGenre(genre: string) {
+   editingGenreValue.value = genre
+   showGenreDropdown.value = false
+   // Save immediately
+   setTimeout(() => {
+     const ps = projectSongs.value.find(p => p.song_id === editingGenreId.value)
+     if (ps) saveGenre(ps)
+   }, 0)
+ }
 
 // Genre update mutation
 const { mutate: updateGenreMutation } = useMutation({
@@ -595,18 +730,152 @@ const updatePriority = async (projectSong: ProjectSongResponse, newPriority: num
 }
 
 const getDifficultyColor = (difficulty: string) => {
-  const colors = {
-    easy: 'bg-green-100 text-green-800',
-    medium: 'bg-yellow-100 text-yellow-800',
-    hard: 'bg-orange-100 text-orange-800',
-    expert: 'bg-red-100 text-red-800'
-  }
-  return colors[difficulty as keyof typeof colors] || 'bg-gray-100 text-gray-800'
-}
+   const colors = {
+     easy: 'bg-green-100 text-green-800',
+     medium: 'bg-yellow-100 text-yellow-800',
+     hard: 'bg-orange-100 text-orange-800',
+     expert: 'bg-red-100 text-red-800'
+   }
+   return colors[difficulty as keyof typeof colors] || 'bg-gray-100 text-gray-800'
+ }
 
-// Lifecycle
-onMounted(() => {
-  loadProjectSongs()
-  loadProject()
-})
+ const getGenreColor = (genre?: string) => {
+ const colors: Record<string, string> = {
+   altchr: 'bg-purple-100 text-purple-800',
+   neuchr: 'bg-blue-100 text-blue-800',
+   saek: 'bg-green-100 text-green-800',
+   klass: 'bg-yellow-100 text-yellow-800',
+   trad: 'bg-red-100 text-red-800'
+ }
+ return colors[genre?.toLowerCase() || ''] || 'bg-gray-100 text-gray-800'
+ }
+
+ // PDF Export
+ const exportPDF = () => {
+ const doc = new jsPDF({
+  orientation: 'landscape',
+  unit: 'mm',
+  format: 'a4'
+ })
+
+ const pageWidth = doc.internal.pageSize.getWidth()
+ let yPos = 8
+
+ // Title & Info
+ doc.setFont('helvetica', 'bold')
+ doc.setFontSize(13)
+ doc.text(`${project.value?.title || 'Project'}`, 5, yPos)
+ yPos += 4
+
+ // Subtitle with C-Zeile and Filename
+ doc.setFont('helvetica', 'normal')
+ doc.setFontSize(10)
+ const cZeile = '–'
+ doc.text(`C-Zeile: ${cZeile} | Dateiname: ${filteredAndSortedSongs.value[0]?.song?.filename || '–'}`, 5, yPos)
+ yPos += 3
+
+ // Timestamp & Filter info
+ doc.setFontSize(9)
+ const date = new Date().toLocaleDateString('de-DE')
+ doc.text(`Generiert: ${date}`, 5, yPos)
+ yPos += 2
+
+ // Filter summary (compact)
+ const filterParts: string[] = []
+ if (filterText.value) filterParts.push(`S:${filterText.value}`)
+ if (priorityFilters.value.length > 0) filterParts.push(`Pr:${priorityFilters.value.join(',')}`)
+ if (genreFilters.value.length > 0) filterParts.push(`G:${genreFilters.value.join(',')}`)
+ if (difficultyFilters.value.length > 0) filterParts.push(`D:${difficultyFilters.value.join(',')}`)
+ if (copyrightFilter.value) filterParts.push(`C:${copyrightFilter.value}`)
+
+ if (filterParts.length > 0) {
+  doc.setTextColor(100, 100, 100)
+  doc.setFontSize(7.5)
+  doc.text(`Filter: ${filterParts.join(' | ')}`, 5, yPos)
+  yPos += 1.5
+ }
+ doc.setTextColor(0)
+
+ // Table data
+ const tableBody = filteredAndSortedSongs.value.map(ps => [
+ ps.song?.title || '–',
+ ps.song?.filename || '–',
+ ps.song?.genre || '–',
+ ps.song?.copyright || '–',
+ ps.difficulty || '–',
+ String(ps.priority || '–'),
+ ps.comment || ''
+ ])
+
+ // Add table with autoTable
+ autoTable(doc, {
+  head: [['Title', 'Filename', 'Genre', 'Copyright', 'Diff', 'Prio', 'Comment']],
+  body: tableBody,
+  startY: yPos,
+  margin: { top: 8, right: 2, bottom: 10, left: 2 },
+  pageBreak: 'auto',
+  didDrawPage: (data) => {
+   // Footer
+   const pageCount = (doc as any).internal.pages.length - 1
+   const pageSize = doc.internal.pageSize
+   const pageHeight = pageSize.getHeight()
+   const pageWidth = pageSize.getWidth()
+   doc.setFontSize(8)
+   doc.setTextColor(150)
+   doc.text(
+    `Page ${data.pageNumber} of ${pageCount} | Total: ${filteredAndSortedSongs.value.length} songs`,
+    pageWidth / 2,
+    pageHeight - 7,
+    { align: 'center' }
+   )
+  },
+  headStyles: {
+   fillColor: [220, 220, 220],
+   textColor: [0, 0, 0],
+   fontStyle: 'bold',
+   font: 'helvetica',
+   fontSize: 12,
+   cellPadding: 0.8,
+   lineColor: [180, 180, 180],
+   lineWidth: 0.5
+  },
+  bodyStyles: {
+   font: 'helvetica',
+   fontSize: 11,
+   cellPadding: 0.6,
+   lineColor: [220, 220, 220],
+   lineWidth: 0.3,
+   textColor: [50, 50, 50]
+  },
+  alternateRowStyles: {
+   fillColor: [250, 250, 250]
+  },
+  columnStyles: {
+   0: { cellWidth: 55 }, // Title
+   1: { cellWidth: 75 }, // Filename (wider)
+   2: { cellWidth: 30 }, // Genre
+   3: { cellWidth: 28 }, // Copyright (narrower)
+   4: { cellWidth: 25 }, // Difficulty
+   5: { cellWidth: 20 }, // Priority
+   6: { cellWidth: 38 } // Comment (smaller)
+  },
+  didDrawCell: (data) => {
+   // Repeat header on new pages
+   if (data.row.section === 'head') {
+    data.cell.styles.fillColor = [220, 220, 220]
+   }
+  }
+ })
+
+ // Open in reusable tab for download
+ const pdfBlob = doc.output('blob')
+ const pdfUrl = URL.createObjectURL(pdfBlob)
+ window.open(pdfUrl, '_pdf')
+ }
+
+ // Lifecycle
+ onMounted(() => {
+ loadProjectSongs()
+ loadProject()
+ })
 </script>
