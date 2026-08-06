@@ -25,6 +25,7 @@ import (
 
 const (
 	zupfnoterConfigString = "%%%%zupfnoter.config"
+	zupfnoterTOCTimeout   = 2 * time.Minute
 )
 
 // ProgressCallback is a function type for progress updates
@@ -112,7 +113,8 @@ func (s *projectService) buildProject(ctx context.Context, abcFileDir, outputDir
 		}
 	}
 
-	eg, ctx := errgroup.WithContext(ctx)
+	buildCtx := ctx
+	eg, songCtx := errgroup.WithContext(ctx)
 	eg.SetLimit(5)
 
 	projectSongs := project.Edges.ProjectSongs
@@ -139,7 +141,7 @@ func (s *projectService) buildProject(ctx context.Context, abcFileDir, outputDir
 		song := song
 		songIndex := id
 		eg.Go(func() error {
-			err := s.buildSong(ctx, abcFileDir, outputDir, songIndex+1, song, sampleId, project)
+			err := s.buildSong(songCtx, abcFileDir, outputDir, songIndex+1, song, sampleId, project)
 			if err == nil {
 				completedSongs++
 				// Progress from 25% to 70% based on song completion
@@ -171,7 +173,7 @@ func (s *projectService) buildProject(ctx context.Context, abcFileDir, outputDir
 	}
 
 	updateProgress(80, "Creating table of contents")
-	if err := s.createToc(context.Background(), project, projectSongs, outputDir); err != nil {
+	if err := s.createToc(buildCtx, project, projectSongs, outputDir); err != nil {
 		return fmt.Errorf("failed to create table of contents: %w", err)
 	}
 
@@ -228,6 +230,9 @@ func (s *projectService) getCopyrightNames(project *ent.Project) []string {
 }
 
 func (s *projectService) createToc(ctx context.Context, project *ent.Project, projectSongs []*ent.ProjectSong, outputDir string) error {
+	tocCtx, cancel := context.WithTimeout(ctx, zupfnoterTOCTimeout)
+	defer cancel()
+
 	tocabc := ""
 	for id, song := range projectSongs {
 		tocinfo := ""
@@ -283,7 +288,7 @@ W:#{TOC_ENTRIES}
 	json.NewEncoder(tempFile).Encode("{}")
 	tempFile.Close()
 
-	stdOutBuf, stdErrBuf, err := zupfnoter.Run(ctx, filepath.Join(outputDir, "abc", tocSongFilename), filepath.Join(outputDir, "pdf"))
+	stdOutBuf, stdErrBuf, err := zupfnoter.Run(tocCtx, filepath.Join(outputDir, "abc", tocSongFilename), filepath.Join(outputDir, "pdf"))
 	if err != nil {
 		errorMsg := fmt.Sprintf("Zupfnoter failed for TOC %s", tocSongFilename)
 		if stdOutBuf != "" {
