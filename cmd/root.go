@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	Version   = "0.3.0" // Standardwert für lokale Builds
+	Version   = "0.3.2" // Standardwert für lokale Builds
 	GitCommit = "dirty" // Standardwert für uncommitted changes
 )
 
