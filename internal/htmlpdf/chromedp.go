@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/chromedp/cdproto/page"
@@ -29,7 +27,6 @@ func NewChromeDPConverter(injectors ...DOMInjector) *ChromeDPConverter {
 		chromedp.Flag("disable-background-timer-throttling", true),
 		chromedp.Flag("disable-backgrounding-occluded-windows", true),
 		chromedp.Flag("disable-renderer-backgrounding", true),
-		chromedp.Flag("disable-web-security", true), // For local files
 	)
 
 	return &ChromeDPConverter{
@@ -43,9 +40,10 @@ func NewChromeDPConverter(injectors ...DOMInjector) *ChromeDPConverter {
 func (c *ChromeDPConverter) ConvertToPDF(ctx context.Context, request *ConversionRequest) (*ConversionResult, error) {
 	start := time.Now()
 
-	// 1. Validate that HTML file exists (Zupfnoter-generated)
-	if _, err := os.Stat(request.HTMLFilePath); os.IsNotExist(err) {
-		return nil, fmt.Errorf("HTML file does not exist: %s", request.HTMLFilePath)
+	// Read the self-contained Zupfnoter document without requiring browser file access.
+	document, err := os.ReadFile(request.HTMLFilePath)
+	if err != nil {
+		return nil, fmt.Errorf("read HTML: %w", err)
 	}
 
 	// 2. Prepare DOM injectors
@@ -62,16 +60,15 @@ func (c *ChromeDPConverter) ConvertToPDF(ctx context.Context, request *Conversio
 	taskCtx, cancel := chromedp.NewContext(c.allocCtx)
 	defer cancel()
 
-	// Create ChromeDP actions
-	absPath, err := filepath.Abs(request.HTMLFilePath)
-	if err != nil {
-		return nil, fmt.Errorf("Creating PDF-URL  %s failed: %w", request.HTMLFilePath, err)
-	}
-	// Slashes für Windows anpassen
-	fileUrl := "file:///" + strings.ReplaceAll(absPath, "\\", "/")
-
 	actions := []chromedp.Action{
-		chromedp.Navigate(fileUrl),
+		chromedp.Navigate("about:blank"),
+		chromedp.ActionFunc(func(ctx context.Context) error {
+			tree, err := page.GetFrameTree().Do(ctx)
+			if err != nil {
+				return err
+			}
+			return page.SetDocumentContent(tree.Frame.ID, string(document)).Do(ctx)
+		}),
 		chromedp.WaitReady("body"),
 	}
 
