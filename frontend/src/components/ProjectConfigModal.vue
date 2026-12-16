@@ -1,47 +1,45 @@
 <template>
-  <div class="fixed inset-0 bg-gray-600 bg-opacity-75 flex items-center justify-center z-50 p-4" @click="$emit('close')">
-    <div class="bg-white rounded-lg shadow-xl w-4/5 h-4/5 max-w-6xl max-h-screen flex flex-col" @click.stop>
-      <!-- Header -->
-      <div class="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
-        <h3 class="text-xl font-semibold text-gray-900">Project Configuration</h3>
-        <button
-          @click="$emit('close')"
-          class="text-gray-400 hover:text-gray-600 transition-colors p-1"
-        >
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
+  <UModal
+    open
+    title="Project Configuration"
+    :ui="{ content: 'max-w-5xl' }"
+    @update:open="!$event && $emit('close')"
+  >
+    <template #body>
       <!-- Content -->
-      <div class="flex-1 overflow-hidden flex flex-col p-6">
+      <div class="flex flex-col">
         <div class="mb-4 flex-shrink-0">
-          <p class="text-sm text-gray-600">
-            This configuration is used by Zupfnoter for rendering ABC notation. 
-            Modify with caution as incorrect values may cause rendering issues.
+          <p class="text-sm text-toned">
+            This configuration is used by Zupfnoter for rendering ABC notation. Modify with caution
+            as incorrect values may cause rendering issues.
           </p>
         </div>
 
         <!-- Configuration Editor -->
-        <div class="flex-1 flex flex-col space-y-4">
+        <div class="flex flex-col space-y-4">
           <div class="flex-1 flex flex-col">
             <label class="block text-sm font-medium text-gray-700 mb-2 flex-shrink-0">
               Configuration JSON
             </label>
-            <textarea
+            <UTextarea
+              :rows="14"
+              :ui="{ base: 'font-mono' }"
               v-model="configText"
-              class="flex-1 w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 font-mono text-sm resize-none"
               placeholder="Enter JSON configuration..."
+              class="w-full"
             />
           </div>
 
           <!-- Validation Error -->
-          <div v-if="validationError" class="bg-red-50 border border-red-200 rounded-md p-3 flex-shrink-0">
+          <div
+            v-if="validationError"
+            class="bg-red-50 border border-red-200 rounded-md p-3 flex-shrink-0"
+          >
             <div class="flex">
-              <svg class="w-5 h-5 text-red-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
+              <UIcon
+                name="i-lucide-circle-alert"
+                class="w-5 h-5 text-red-400 flex-shrink-0 shrink-0"
+              />
               <div class="ml-3">
                 <h3 class="text-sm font-medium text-red-800">Invalid JSON</h3>
                 <p class="mt-1 text-sm text-red-700">{{ validationError }}</p>
@@ -52,32 +50,31 @@
       </div>
 
       <!-- Footer -->
-      <div class="flex items-center justify-end gap-4 p-6 border-t border-gray-200 flex-shrink-0">
-        <button
+      <div
+        class="flex flex-wrap items-center justify-end gap-2 pt-4 mt-4 border-t border-default flex-shrink-0"
+      >
+        <UButton
+          icon="i-lucide-rotate-ccw"
+          color="neutral"
+          variant="outline"
           @click="resetToDefault"
-          class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 mr-3"
         >
           Reset to Default
-        </button>
-        <button
-          @click="$emit('close')"
-          class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 mr-3"
-        >
-          Cancel
-        </button>
-        <button
-          @click="saveConfiguration"
-          :disabled="!!validationError || isSaving"
-          class="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
+        </UButton>
+        <UButton color="neutral" variant="outline" @click="$emit('close')"> Cancel </UButton>
+        <UButton @click="saveConfiguration" :disabled="!!validationError || isSaving">
           {{ isSaving ? 'Saving...' : 'Save Configuration' }}
-        </button>
+        </UButton>
       </div>
-    </div>
-  </div>
+    </template>
+  </UModal>
 </template>
 
 <script setup lang="ts">
+import UIcon from '@nuxt/ui/components/Icon.vue'
+import UButton from '@nuxt/ui/components/Button.vue'
+import UModal from '@nuxt/ui/components/Modal.vue'
+import UTextarea from '@nuxt/ui/components/Textarea.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import { projectApi } from '@/services/api'
 import type { ProjectResponse } from '@/types/api'
@@ -144,12 +141,12 @@ const saveConfiguration = async () => {
   isSaving.value = true
   try {
     const config = JSON.parse(configText.value)
-    
+
     // Update project with new configuration
     const updatedProject = await projectApi.update(props.project.id, {
       title: props.project.title,
       short_name: props.project.short_name,
-      config: config
+      config: config,
     })
 
     emit('updated', updatedProject)

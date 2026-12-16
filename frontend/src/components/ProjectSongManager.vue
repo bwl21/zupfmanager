@@ -1,17 +1,9 @@
 <template>
   <div class="space-y-6">
     <!-- Header with Add Song Button -->
-    <div class="flex justify-between items-center">
-      <h3 class="text-lg font-medium text-gray-900">Songs in Project</h3>
-      <button
-        @click="showAddSongModal = true"
-        class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-      >
-        <svg class="-ml-1 mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-        </svg>
-        Add Song
-      </button>
+    <div class="flex flex-wrap gap-2 justify-between items-center">
+      <h3 class="text-lg font-medium text-highlighted">Songs in Project</h3>
+      <UButton icon="i-lucide-plus" @click="showAddSongModal = true">Add Song</UButton>
     </div>
 
     <!-- Loading State -->
@@ -22,9 +14,7 @@
     <!-- Error State -->
     <div v-else-if="error" class="bg-red-50 border border-red-200 rounded-md p-4">
       <div class="flex">
-        <svg class="h-5 w-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
+        <UIcon name="i-lucide-circle-alert" class="h-5 w-5 text-red-400 shrink-0" />
         <div class="ml-3">
           <h3 class="text-sm font-medium text-red-800">Error loading project songs</h3>
           <p class="mt-1 text-sm text-red-700">{{ error }}</p>
@@ -36,95 +26,88 @@
     <div v-else-if="projectSongs.length > 0" class="bg-white shadow overflow-hidden sm:rounded-md">
       <ul class="divide-y divide-gray-200">
         <li v-for="projectSong in sortedProjectSongs" :key="projectSong.id" class="px-6 py-4">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap gap-2 items-center justify-between">
             <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2">
-                 <div class="flex-1">
-                   <p class="text-sm font-medium text-gray-900 truncate">
-                     {{ projectSong.song?.title || 'Unknown Song' }}
-                   </p>
-                   <p class="text-sm text-gray-500">
-                     {{ projectSong.song?.filename }}
-                   </p>
-                   
-                   <!-- Project Badges (excluding current project) -->
-                   <div v-if="getOtherProjects(projectSong.song?.projects).length > 0" class="flex flex-wrap gap-1 mt-1">
-                     <button
-                       v-for="project in getOtherProjects(projectSong.song?.projects)"
-                       :key="project.id"
-                       @click="navigateToProject(project.id)"
-                       class="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full bg-blue-100 text-blue-800 hover:bg-blue-200 transition-colors cursor-pointer"
-                       :title="`Go to project: ${project.title}`"
-                     >
-                       {{ project.short_name }}
-                     </button>
-                   </div>
-                 </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="min-w-0 basis-full lg:flex-1 break-all">
+                  <p class="text-sm font-medium text-highlighted truncate">
+                    {{ projectSong.song?.title || 'Unknown Song' }}
+                  </p>
+                  <p class="text-sm text-muted">
+                    {{ projectSong.song?.filename }}
+                  </p>
+
+                  <!-- Project Badges (excluding current project) -->
+                  <div
+                    v-if="getOtherProjects(projectSong.song?.projects).length > 0"
+                    class="flex flex-wrap gap-1 mt-1"
+                  >
+                    <UButton
+                      variant="soft"
+                      size="xs"
+                      v-for="project in getOtherProjects(projectSong.song?.projects)"
+                      :key="project.id"
+                      @click="navigateToProject(project.id)"
+                      :title="`Go to project: ${project.title}`"
+                    >
+                      {{ project.short_name }}
+                    </UButton>
+                  </div>
+                </div>
 
                 <!-- Difficulty Badge/Select -->
                 <div class="relative">
-                  <select
-                    :value="projectSong.difficulty"
-                    @change="updateDifficulty(projectSong, ($event.target as HTMLSelectElement).value)"
+                  <USelect
+                    aria-label="Difficulty"
+                    size="sm"
+                    :model-value="projectSong.difficulty"
                     :class="getDifficultyColor(projectSong.difficulty)"
-                    class="appearance-none px-2.5 py-0.5 rounded-full text-xs font-medium border-0 cursor-pointer hover:opacity-80 focus:ring-2 focus:ring-offset-1 focus:ring-blue-500 focus:outline-none"
-                  >
-                    <option value="easy">easy</option>
-                    <option value="medium">medium</option>
-                    <option value="hard">hard</option>
-                    <option value="expert">expert</option>
-                  </select>
+                    :items="['easy', 'medium', 'hard', 'expert']"
+                    @update:model-value="updateDifficulty(projectSong, $event)"
+                  />
                 </div>
-                
+
                 <!-- Priority Badge/Select -->
                 <div class="relative">
-                  <select
-                    :value="projectSong.priority"
-                    @change="updatePriority(projectSong, parseInt(($event.target as HTMLSelectElement).value))"
-                    class="appearance-none px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 border-0 cursor-pointer hover:bg-blue-200 focus:ring-2 focus:ring-offset-1 focus:ring-blue-500 focus:outline-none"
-                  >
-                    <option value="1">1</option>
-                    <option value="2">2</option>
-                    <option value="3">3</option>
-                    <option value="4">4</option>
-                  </select>
+                  <USelect
+                    aria-label="Priority"
+                    size="sm"
+                    :model-value="projectSong.priority"
+                    :items="[1, 2, 3, 4]"
+                    @update:model-value="updatePriority(projectSong, $event)"
+                  />
                 </div>
-                
+
                 <!-- Action Buttons -->
-                <div class="flex gap-4">
-                  <button
+                <div class="flex flex-wrap gap-2">
+                  <UButton
+                    size="sm"
+                    variant="outline"
+                    icon="i-lucide-eye"
                     @click="previewSong(projectSong)"
-                    class="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-1 focus:ring-offset-1 focus:ring-green-500 mr-3"
+                    >Preview</UButton
                   >
-                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 616 0z" />
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                    </svg>
-                    Preview
-                  </button>
-                  <button
+                  <UButton
+                    size="sm"
+                    variant="outline"
+                    color="neutral"
+                    icon="i-lucide-pencil"
                     @click="editProjectSong(projectSong)"
-                    class="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-1 focus:ring-offset-1 focus:ring-blue-500 mr-3"
+                    >Edit</UButton
                   >
-                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                    </svg>
-                    Edit
-                  </button>
-                  <button
+                  <UButton
+                    size="sm"
+                    icon="i-lucide-trash-2"
+                    color="error"
+                    variant="subtle"
                     @click="removeProjectSong(projectSong)"
-                    class="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-1 focus:ring-offset-1 focus:ring-red-500"
+                    >Remove</UButton
                   >
-                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                    Remove
-                  </button>
                 </div>
               </div>
 
               <!-- Comment -->
-              <p v-if="projectSong.comment" class="mt-2 text-sm text-gray-600">
+              <p v-if="projectSong.comment" class="mt-2 text-sm text-toned">
                 {{ projectSong.comment }}
               </p>
             </div>
@@ -135,21 +118,11 @@
 
     <!-- Empty State -->
     <div v-else class="text-center py-12">
-      <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-.895 2-2 2s-2-.895-2-2 .895-2 2-2 2 .895 2 2zm12-3c0 1.105-.895 2-2 2s-2-.895-2-2 .895-2 2-2 2 .895 2 2z" />
-      </svg>
-      <h3 class="mt-2 text-sm font-medium text-gray-900">No songs in project</h3>
-      <p class="mt-1 text-sm text-gray-500">Get started by adding a song to this project.</p>
+      <UIcon name="i-lucide-music-2" class="mx-auto h-12 w-12 text-gray-400 block shrink-0" />
+      <h3 class="mt-2 text-sm font-medium text-highlighted">No songs in project</h3>
+      <p class="mt-1 text-sm text-muted">Get started by adding a song to this project.</p>
       <div class="mt-6">
-        <button
-          @click="showAddSongModal = true"
-          class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-        >
-          <svg class="-ml-1 mr-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-          </svg>
-          Add Song
-        </button>
+        <UButton icon="i-lucide-plus" @click="showAddSongModal = true">Add Song</UButton>
       </div>
     </div>
 
@@ -180,6 +153,11 @@
 </template>
 
 <script setup lang="ts">
+import UIcon from '@nuxt/ui/components/Icon.vue'
+import { useToast } from '@nuxt/ui/composables/useToast'
+import { useConfirm } from '@/components/useConfirm'
+import UButton from '@nuxt/ui/components/Button.vue'
+import USelect from '@nuxt/ui/components/Select.vue'
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter, RouterLink } from 'vue-router'
 import { projectSongApi, projectApi } from '@/services/api'
@@ -187,6 +165,9 @@ import type { ProjectSongResponse, ProjectResponse, SongResponse } from '@/types
 import AddSongModal from './AddSongModal.vue'
 import EditProjectSongModal from './EditProjectSongModal.vue'
 import PreviewModal from './PreviewModal.vue'
+
+const toast = useToast()
+const confirmAction = useConfirm()
 
 interface Props {
   projectId: number
@@ -215,11 +196,10 @@ const sortedProjectSongs = computed(() => {
   })
 })
 
-
 // Helper functions
-const getOtherProjects = (projects?: Array<{id: number, title: string, short_name: string}>) => {
+const getOtherProjects = (projects?: Array<{ id: number; title: string; short_name: string }>) => {
   if (!projects) return []
-  return projects.filter(project => project.id !== props.projectId)
+  return projects.filter((project) => project.id !== props.projectId)
 }
 
 const navigateToProject = async (projectId: number) => {
@@ -239,7 +219,7 @@ const navigateToProject = async (projectId: number) => {
 const loadProjectSongs = async () => {
   isLoading.value = true
   error.value = null
-  
+
   try {
     const response = await projectSongApi.list(props.projectId)
     // The backend now includes project associations directly in the response
@@ -259,7 +239,6 @@ const loadProject = async () => {
   }
 }
 
-
 const previewSong = (projectSong: ProjectSongResponse) => {
   previewingSong.value = projectSong
   showPreviewModal.value = true
@@ -271,15 +250,17 @@ const editProjectSong = (projectSong: ProjectSongResponse) => {
 }
 
 const removeProjectSong = async (projectSong: ProjectSongResponse) => {
-  if (!confirm(`Remove "${projectSong.song?.title}" from this project?`)) {
+  if (
+    !(await confirmAction(`Remove "${projectSong.song?.title}" from this project?`, 'Remove song'))
+  ) {
     return
   }
-  
+
   try {
     await projectSongApi.remove(props.projectId, projectSong.song_id)
     await loadProjectSongs() // Reload the list
   } catch (err) {
-    alert('Failed to remove song from project')
+    toast.add({ title: 'Failed to remove song from project', color: 'error' })
   }
 }
 
@@ -304,7 +285,7 @@ const updateDifficulty = async (projectSong: ProjectSongResponse, newDifficulty:
     await projectSongApi.update(props.projectId, projectSong.song_id, {
       difficulty: newDifficulty,
       priority: projectSong.priority,
-      comment: projectSong.comment
+      comment: projectSong.comment,
     })
     // Update local state
     projectSong.difficulty = newDifficulty
@@ -318,12 +299,12 @@ const updatePriority = async (projectSong: ProjectSongResponse, newPriority: num
   if (isNaN(newPriority) || newPriority < 1 || newPriority > 4) {
     return // Invalid input, don't update
   }
-  
+
   try {
     await projectSongApi.update(props.projectId, projectSong.song_id, {
       difficulty: projectSong.difficulty,
       priority: newPriority,
-      comment: projectSong.comment
+      comment: projectSong.comment,
     })
     // Update local state
     projectSong.priority = newPriority
@@ -338,7 +319,7 @@ const getDifficultyColor = (difficulty: string) => {
     easy: 'bg-green-100 text-green-800',
     medium: 'bg-yellow-100 text-yellow-800',
     hard: 'bg-orange-100 text-orange-800',
-    expert: 'bg-red-100 text-red-800'
+    expert: 'bg-red-100 text-red-800',
   }
   return colors[difficulty as keyof typeof colors] || 'bg-gray-100 text-gray-800'
 }

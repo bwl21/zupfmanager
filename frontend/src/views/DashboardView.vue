@@ -1,197 +1,188 @@
 <template>
-  <div class="space-y-6">
-    <!-- Page Header -->
-    <div>
-      <h1 class="text-3xl font-bold text-gray-900">Dashboard</h1>
-      <p class="mt-2 text-gray-600">Welcome to Zupfmanager - manage your music projects and ABC notation files</p>
-    </div>
-
-    <!-- Stats Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-      <!-- Projects Card -->
-      <div class="bg-white rounded-lg shadow p-6">
-        <div class="flex items-center">
-          <div class="flex-shrink-0">
-            <div class="w-8 h-8 bg-blue-500 rounded-md flex items-center justify-center">
-              <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-              </svg>
-            </div>
-          </div>
-          <div class="ml-4">
-            <p class="text-sm font-medium text-gray-500">Total Projects</p>
-            <p class="text-2xl font-semibold text-gray-900">{{ projectsData?.count || 0 }}</p>
-          </div>
-        </div>
-        <div class="mt-4">
-          <RouterLink to="/projects" class="text-blue-600 hover:text-blue-500 text-sm font-medium">
-            View all projects →
-          </RouterLink>
-        </div>
+  <div class="space-y-7">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-3xl font-bold tracking-tight text-highlighted">Dashboard</h1>
+        <p class="mt-1 text-muted">Your music projects and ABC notation files</p>
       </div>
-
-      <!-- Songs Card -->
-      <div class="bg-white rounded-lg shadow p-6">
-        <div class="flex items-center">
-          <div class="flex-shrink-0">
-            <div class="w-8 h-8 bg-green-500 rounded-md flex items-center justify-center">
-              <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
-              </svg>
-            </div>
-          </div>
-          <div class="ml-4">
-            <p class="text-sm font-medium text-gray-500">Total Songs</p>
-            <p class="text-2xl font-semibold text-gray-900">{{ songsData?.count || 0 }}</p>
-          </div>
-        </div>
-        <div class="mt-4">
-          <RouterLink to="/songs" class="text-green-600 hover:text-green-500 text-sm font-medium">
-            Browse songs →
-          </RouterLink>
-        </div>
-      </div>
-
-      <!-- Health Status Card -->
-      <div class="bg-white rounded-lg shadow p-6">
-        <div class="flex items-center">
-          <div class="flex-shrink-0">
-            <div class="w-8 h-8 bg-purple-500 rounded-md flex items-center justify-center">
-              <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-          </div>
-          <div class="ml-4">
-            <p class="text-sm font-medium text-gray-500">API Status</p>
-            <p class="text-2xl font-semibold" :class="healthData?.status === 'ok' ? 'text-green-600' : 'text-red-600'">
-              {{ healthData?.status === 'ok' ? 'Online' : 'Offline' }}
-            </p>
-          </div>
-        </div>
-        <div class="mt-4">
-          <p class="text-sm text-gray-500">
-            Version: {{ healthData?.version || 'Unknown' }}
-          </p>
-        </div>
+      <div class="flex flex-wrap gap-2">
+        <UButton to="/import" color="neutral" variant="outline" icon="i-lucide-import"
+          >Import songs</UButton
+        >
+        <UButton to="/projects?create=1" icon="i-lucide-plus">New project</UButton>
       </div>
     </div>
 
-    <!-- Quick Actions -->
-    <div class="bg-white rounded-lg shadow">
-      <div class="px-6 py-4 border-b border-gray-200">
-        <h2 class="text-lg font-medium text-gray-900">Quick Actions</h2>
-      </div>
-      <div class="p-6">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <RouterLink
-            to="/projects"
-            class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
-          >
-            <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center mr-4">
-              <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-              </svg>
-            </div>
-            <div>
-              <p class="font-medium text-gray-900">New Project</p>
-              <p class="text-sm text-gray-500">Create a music project</p>
-            </div>
-          </RouterLink>
+    <UAlert
+      v-if="projectsError || songsError || healthError"
+      color="error"
+      variant="soft"
+      icon="i-lucide-circle-alert"
+      title="Error loading dashboard data"
+      :description="
+        [projectsError, songsError, healthError]
+          .filter(Boolean)
+          .map((e) => e?.message)
+          .join(' · ')
+      "
+    />
 
-          <RouterLink
-            to="/import"
-            class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
-          >
-            <div class="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center mr-4">
-              <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-              </svg>
-            </div>
-            <div>
-              <p class="font-medium text-gray-900">Import Songs</p>
-              <p class="text-sm text-gray-500">Add ABC files</p>
-            </div>
-          </RouterLink>
-
-          <RouterLink
-            to="/songs"
-            class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
-          >
-            <div class="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center mr-4">
-              <svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </div>
-            <div>
-              <p class="font-medium text-gray-900">Search Songs</p>
-              <p class="text-sm text-gray-500">Find music files</p>
-            </div>
-          </RouterLink>
-
-          <a
-            href="/swagger/index.html"
-            target="_blank"
-            class="flex items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
-          >
-            <div class="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center mr-4">
-              <svg class="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-              </svg>
-            </div>
-            <div>
-              <p class="font-medium text-gray-900">API Docs</p>
-              <p class="text-sm text-gray-500">Swagger UI</p>
-            </div>
-          </a>
-        </div>
-      </div>
-    </div>
-
-    <!-- Loading States -->
-    <div v-if="isLoadingProjects || isLoadingSongs || isLoadingHealth" class="text-center py-8">
-      <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-      <p class="mt-2 text-gray-600">Loading dashboard data...</p>
-    </div>
-
-    <!-- Error States -->
-    <div v-if="projectsError || songsError || healthError" class="bg-red-50 border border-red-200 rounded-lg p-4">
-      <div class="flex">
-        <svg class="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-        <div class="ml-3">
-          <h3 class="text-sm font-medium text-red-800">Error loading dashboard data</h3>
-          <div class="mt-2 text-sm text-red-700">
-            <p v-if="projectsError">Projects: {{ projectsError.message }}</p>
-            <p v-if="songsError">Songs: {{ songsError.message }}</p>
-            <p v-if="healthError">Health: {{ healthError.message }}</p>
+    <div class="grid gap-6 md:grid-cols-2">
+      <UCard v-for="group in groups" :key="group.to" :ui="{ body: 'p-0 sm:p-0' }">
+        <template #header>
+          <div class="flex items-center gap-3">
+            <UIcon :name="group.icon" class="size-5 text-primary" />
+            <h2 class="text-lg font-semibold text-highlighted">{{ group.label }}</h2>
+            <UBadge color="neutral" variant="subtle">{{ group.count ?? '–' }}</UBadge>
+            <UButton
+              :to="group.to"
+              color="neutral"
+              size="sm"
+              variant="ghost"
+              trailing-icon="i-lucide-arrow-right"
+              class="ml-auto"
+              >View all</UButton
+            >
           </div>
+        </template>
+        <div v-if="group.loading" class="p-6 space-y-4">
+          <USkeleton v-for="n in 3" :key="n" class="h-10" />
         </div>
-      </div>
+        <ul v-else-if="group.items?.length" class="divide-y divide-default">
+          <li v-for="item in group.items" :key="item.id">
+            <ULink
+              :to="group.to + '/' + item.id"
+              class="flex items-center gap-3 px-6 py-3 hover:bg-muted"
+            >
+              <UIcon :name="group.icon" class="shrink-0 size-5 text-muted" />
+              <span class="min-w-0">
+                <span class="block truncate text-highlighted font-medium">{{ item.title }}</span>
+                <span class="block truncate text-muted text-xs">{{
+                  'filename' in item ? item.filename : item.short_name
+                }}</span>
+              </span>
+              <UIcon name="i-lucide-chevron-right" class="ml-auto shrink-0 size-4" />
+            </ULink>
+          </li>
+        </ul>
+        <div v-else class="flex flex-col items-center text-center px-5 py-10">
+          <div
+            class="flex items-center justify-center size-16 rounded-2xl bg-primary/10 text-primary"
+          >
+            <UIcon :name="group.emptyIcon" class="size-8" />
+          </div>
+          <h3 class="mt-4 font-semibold text-highlighted">
+            {{ group.error ? group.label + ' unavailable' : group.empty }}
+          </h3>
+          <p class="mt-1 text-sm text-muted">{{ group.error?.message || group.hint }}</p>
+          <UButton
+            v-if="!group.error"
+            :to="group.actionTo"
+            :icon="group.actionIcon"
+            class="mt-5"
+            variant="outline"
+            >{{ group.action }}</UButton
+          >
+        </div>
+      </UCard>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3 text-sm text-muted">
+      <UBadge
+        :color="isLoadingHealth ? 'neutral' : online ? 'success' : 'error'"
+        variant="subtle"
+        icon="i-lucide-activity"
+      >
+        API {{ isLoadingHealth ? 'Connecting' : online ? 'Online' : 'Offline' }}
+      </UBadge>
+      <span v-if="healthData?.version">Version {{ healthData.version }}</span>
+      <UButton to="/songs" color="neutral" variant="ghost" icon="i-lucide-search" class="ml-auto"
+        >Search songs</UButton
+      >
+      <UButton
+        to="/swagger/index.html"
+        external
+        target="_blank"
+        variant="link"
+        color="neutral"
+        trailing-icon="i-lucide-external-link"
+        >API docs</UButton
+      >
     </div>
   </div>
 </template>
-
 <script setup lang="ts">
+import UAlert from '@nuxt/ui/components/Alert.vue'
+import UBadge from '@nuxt/ui/components/Badge.vue'
+import UButton from '@nuxt/ui/components/Button.vue'
+import UCard from '@nuxt/ui/components/Card.vue'
+import UIcon from '@nuxt/ui/components/Icon.vue'
+import ULink from '@nuxt/ui/components/Link.vue'
+import USkeleton from '@nuxt/ui/components/Skeleton.vue'
+import { computed } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
-import { RouterLink } from 'vue-router'
 import { projectApi, songApi, healthApi } from '@/services/api'
 
 // Fetch dashboard data
-const { data: projectsData, isLoading: isLoadingProjects, error: projectsError } = useQuery({
+const {
+  data: projectsData,
+  isLoading: isLoadingProjects,
+  error: projectsError,
+} = useQuery({
   queryKey: ['projects'],
-  queryFn: projectApi.list
+  queryFn: projectApi.list,
 })
 
-const { data: songsData, isLoading: isLoadingSongs, error: songsError } = useQuery({
+const {
+  data: songsData,
+  isLoading: isLoadingSongs,
+  error: songsError,
+} = useQuery({
   queryKey: ['songs'],
-  queryFn: songApi.list
+  queryFn: songApi.list,
 })
 
-const { data: healthData, isLoading: isLoadingHealth, error: healthError } = useQuery({
+const {
+  data: healthData,
+  isLoading: isLoadingHealth,
+  error: healthError,
+} = useQuery({
   queryKey: ['health'],
   queryFn: healthApi.check,
-  refetchInterval: 30000 // Refetch every 30 seconds
+  refetchInterval: 30000, // Refetch every 30 seconds
 })
+
+const online = computed(() => !healthError.value && healthData.value?.status === 'ok')
+const groups = computed(() => [
+  {
+    label: 'Projects',
+    to: '/projects',
+    icon: 'i-lucide-folders',
+    emptyIcon: 'i-lucide-folder-plus',
+    items: projectsData.value?.projects.slice(0, 5),
+    count: projectsData.value?.count,
+    loading: isLoadingProjects.value,
+    error: projectsError.value,
+    empty: 'No projects yet',
+    hint: 'Create a project to arrange songs for printing.',
+    action: 'Create project',
+    actionIcon: 'i-lucide-plus',
+    actionTo: '/projects?create=1',
+  },
+  {
+    label: 'Songs',
+    to: '/songs',
+    icon: 'i-lucide-music-2',
+    emptyIcon: 'i-lucide-file-music',
+    items: songsData.value?.songs.slice(0, 5),
+    count: songsData.value?.count,
+    loading: isLoadingSongs.value,
+    error: songsError.value,
+    empty: 'No songs yet',
+    hint: 'Import an ABC file or a folder of songs.',
+    action: 'Import songs',
+    actionIcon: 'i-lucide-import',
+    actionTo: '/import',
+  },
+])
 </script>

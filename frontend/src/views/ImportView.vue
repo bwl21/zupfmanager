@@ -2,169 +2,178 @@
   <div class="space-y-6">
     <!-- Page Header -->
     <div>
-      <h1 class="text-3xl font-bold text-gray-900">Import ABC Files</h1>
-      <p class="mt-2 text-gray-600">Import ABC notation files into your song database</p>
+      <h1 class="text-3xl font-bold tracking-tight text-highlighted">Import ABC Files</h1>
+      <p class="mt-2 text-toned">Import ABC notation files into your song database</p>
     </div>
 
     <!-- Import Options -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <!-- Single File Import -->
-      <div class="bg-white rounded-lg shadow">
-        <div class="px-6 py-4 border-b border-gray-200">
-          <h2 class="text-lg font-medium text-gray-900">Import Single File</h2>
-          <p class="mt-1 text-sm text-gray-600">Import a single ABC notation file</p>
+      <UCard :ui="{ body: 'p-0 sm:p-0' }">
+        <div class="px-6 py-4 border-b border-default">
+          <h2 class="text-lg font-medium text-highlighted">Import Single File</h2>
+          <p class="mt-1 text-sm text-toned">Import a single ABC notation file</p>
         </div>
         <div class="p-6">
           <form @submit.prevent="importSingleFile" class="space-y-4">
             <div>
-              <label for="file_path" class="block text-sm font-medium text-gray-700">File Path</label>
-              <input
+              <label for="file_path" class="block text-sm font-medium text-gray-700"
+                >File Path</label
+              >
+              <UInput
                 id="file_path"
                 v-model="singleFileForm.file_path"
                 type="text"
                 required
-                class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                 placeholder="/path/to/song.abc"
+                class="w-full"
               />
-              <p class="mt-1 text-xs text-gray-500">Enter the full path to the ABC file</p>
+              <p class="mt-1 text-xs text-muted">Enter the full path to the ABC file</p>
             </div>
-            <button
-              type="submit"
-              :disabled="isImportingSingle"
-              class="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-50"
-            >
+            <UButton block type="submit" :disabled="isImportingSingle">
               {{ isImportingSingle ? 'Importing...' : 'Import File' }}
-            </button>
+            </UButton>
           </form>
         </div>
-      </div>
+      </UCard>
 
       <!-- Directory Import -->
-      <div class="bg-white rounded-lg shadow">
-        <div class="px-6 py-4 border-b border-gray-200">
-          <h2 class="text-lg font-medium text-gray-900">Import Directory</h2>
-          <p class="mt-1 text-sm text-gray-600">Import all ABC files from a directory</p>
+      <UCard :ui="{ body: 'p-0 sm:p-0' }">
+        <div class="px-6 py-4 border-b border-default">
+          <h2 class="text-lg font-medium text-highlighted">Import Directory</h2>
+          <p class="mt-1 text-sm text-toned">Import all ABC files from a directory</p>
         </div>
         <div class="p-6">
           <form @submit.prevent="importDirectory" class="space-y-4">
             <div>
-              <label for="directory_path" class="block text-sm font-medium text-gray-700">Directory Path</label>
-              <input
+              <label for="directory_path" class="block text-sm font-medium text-gray-700"
+                >Directory Path</label
+              >
+              <UInput
                 id="directory_path"
                 v-model="directoryForm.directory_path"
                 type="text"
                 required
-                class="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                 placeholder="/path/to/songs/"
+                class="w-full"
               />
-              <p class="mt-1 text-xs text-gray-500">
+              <p class="mt-1 text-xs text-muted">
                 Enter the full path to the directory containing ABC files
                 <span v-if="lastImportPathData?.path" class="block mt-1">
                   Last used: {{ lastImportPathData.path }}
-                  <button
-                    @click="useLastPath"
-                    type="button"
-                    class="ml-2 text-blue-600 hover:text-blue-800 text-xs underline"
-                  >
+                  <UButton color="neutral" variant="ghost" @click="useLastPath" type="button">
                     Use this path
-                  </button>
+                  </UButton>
                 </span>
               </p>
             </div>
-            <button
-              type="submit"
-              :disabled="isImportingDirectory"
-              class="w-full bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-50"
-            >
+            <UButton block type="submit" :disabled="isImportingDirectory">
               {{ isImportingDirectory ? 'Importing...' : 'Import Directory' }}
-            </button>
+            </UButton>
           </form>
         </div>
-      </div>
+      </UCard>
     </div>
 
     <!-- Quick Import Suggestions -->
     <div v-if="lastImportPathData?.path" class="bg-blue-50 border border-blue-200 rounded-lg p-6">
       <div class="flex">
-        <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
+        <UIcon name="i-lucide-info" class="w-5 h-5 text-blue-400 shrink-0" />
         <div class="ml-3">
           <h3 class="text-sm font-medium text-blue-800">Quick Import</h3>
           <p class="mt-1 text-sm text-blue-700">
-            Re-import from your last used directory: <code class="bg-blue-100 px-1 rounded">{{ lastImportPathData.path }}</code>
+            Re-import from your last used directory:
+            <code class="bg-blue-100 px-1 rounded">{{ lastImportPathData.path }}</code>
           </p>
           <div class="mt-3">
-            <button
+            <UButton
+              icon="i-lucide-import"
               @click="importLastPath"
               :disabled="isImportingDirectory"
-              class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-sm font-medium transition-colors disabled:opacity-50"
             >
               Re-import from Last Path
-            </button>
+            </UButton>
           </div>
         </div>
       </div>
     </div>
 
     <!-- Import Results -->
-    <div v-if="lastImportResult" class="bg-white rounded-lg shadow">
-      <div class="px-6 py-4 border-b border-gray-200">
-        <h2 class="text-lg font-medium text-gray-900">Import Results</h2>
+    <UCard v-if="lastImportResult" :ui="{ body: 'p-0 sm:p-0' }">
+      <div class="px-6 py-4 border-b border-default">
+        <h2 class="text-lg font-medium text-highlighted">Import Results</h2>
       </div>
       <div class="p-6">
         <!-- Summary -->
         <div class="mb-6">
           <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
             <div class="text-center">
-              <div class="text-2xl font-bold text-gray-900">{{ lastImportResult.summary.total }}</div>
-              <div class="text-sm text-gray-500">Total</div>
+              <div class="text-2xl font-bold text-highlighted break-all">
+                {{ lastImportResult.summary.total }}
+              </div>
+              <div class="text-sm text-muted">Total</div>
             </div>
             <div class="text-center">
-              <div class="text-2xl font-bold text-green-600">{{ lastImportResult.summary.created }}</div>
-              <div class="text-sm text-gray-500">Created</div>
+              <div class="text-2xl font-bold text-green-600">
+                {{ lastImportResult.summary.created }}
+              </div>
+              <div class="text-sm text-muted">Created</div>
             </div>
             <div class="text-center">
-              <div class="text-2xl font-bold text-blue-600">{{ lastImportResult.summary.updated }}</div>
-              <div class="text-sm text-gray-500">Updated</div>
+              <div class="text-2xl font-bold text-blue-600">
+                {{ lastImportResult.summary.updated }}
+              </div>
+              <div class="text-sm text-muted">Updated</div>
             </div>
             <div class="text-center">
-              <div class="text-2xl font-bold text-gray-600">{{ lastImportResult.summary.unchanged }}</div>
-              <div class="text-sm text-gray-500">Unchanged</div>
+              <div class="text-2xl font-bold text-toned">
+                {{ lastImportResult.summary.unchanged }}
+              </div>
+              <div class="text-sm text-muted">Unchanged</div>
             </div>
             <div class="text-center">
-              <div class="text-2xl font-bold text-red-600">{{ lastImportResult.summary.errors }}</div>
-              <div class="text-sm text-gray-500">Errors</div>
+              <div class="text-2xl font-bold text-red-600">
+                {{ lastImportResult.summary.errors }}
+              </div>
+              <div class="text-sm text-muted">Errors</div>
             </div>
           </div>
         </div>
 
         <!-- Detailed Results -->
         <div v-if="lastImportResult.results.length > 0">
-          <h3 class="text-sm font-medium text-gray-900 mb-3">Detailed Results</h3>
+          <h3 class="text-sm font-medium text-highlighted mb-3">Detailed Results</h3>
           <div class="space-y-2 max-h-64 overflow-y-auto">
             <div
               v-for="result in lastImportResult.results"
               :key="result.filename"
-              class="flex items-center justify-between p-3 border border-gray-200 rounded-lg"
+              class="flex flex-wrap gap-2 items-center justify-between p-3 border border-default rounded-lg"
             >
               <div class="flex-1">
                 <div class="flex items-center">
-                  <span class="font-medium text-gray-900">{{ result.title || result.filename }}</span>
+                  <span class="font-medium text-highlighted">{{
+                    result.title || result.filename
+                  }}</span>
                   <span
                     :class="[
                       'ml-2 px-2 py-1 rounded-full text-xs font-medium',
-                      result.action === 'created' ? 'bg-green-100 text-green-800' :
-                      result.action === 'updated' ? 'bg-blue-100 text-blue-800' :
-                      result.action === 'unchanged' ? 'bg-gray-100 text-gray-800' :
-                      'bg-red-100 text-red-800'
+                      result.action === 'created'
+                        ? 'bg-green-100 text-green-800'
+                        : result.action === 'updated'
+                          ? 'bg-blue-100 text-blue-800'
+                          : result.action === 'unchanged'
+                            ? 'bg-gray-100 text-gray-800'
+                            : 'bg-red-100 text-red-800',
                     ]"
                   >
                     {{ result.action }}
                   </span>
                 </div>
-                <div class="text-sm text-gray-500">{{ result.filename }}</div>
-                <div v-if="result.changes && result.changes.length > 0" class="text-xs text-gray-400">
+                <div class="text-sm text-muted">{{ result.filename }}</div>
+                <div
+                  v-if="result.changes && result.changes.length > 0"
+                  class="text-xs text-gray-400"
+                >
                   Changes: {{ result.changes.join(', ') }}
                 </div>
                 <div v-if="result.error" class="text-xs text-red-600">
@@ -176,29 +185,22 @@
         </div>
 
         <!-- Success Actions -->
-        <div v-if="lastImportResult.success && lastImportResult.summary.created > 0" class="mt-6 flex gap-3">
-          <RouterLink
-            to="/songs"
-            class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"
-          >
-            View Imported Songs
-          </RouterLink>
-          <button
-            @click="clearResults"
-            class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg font-medium transition-colors"
-          >
+        <div
+          v-if="lastImportResult.success && lastImportResult.summary.created > 0"
+          class="mt-6 flex flex-wrap gap-3"
+        >
+          <UButton to="/songs" icon="i-lucide-music-2">View Imported Songs</UButton>
+          <UButton icon="i-lucide-x" color="neutral" variant="ghost" @click="clearResults">
             Clear Results
-          </button>
+          </UButton>
         </div>
       </div>
-    </div>
+    </UCard>
 
     <!-- Error Display -->
     <div v-if="importError" class="bg-red-50 border border-red-200 rounded-lg p-4">
       <div class="flex">
-        <svg class="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
+        <UIcon name="i-lucide-circle-alert" class="w-5 h-5 text-red-400 shrink-0" />
         <div class="ml-3">
           <h3 class="text-sm font-medium text-red-800">Import Error</h3>
           <p class="mt-2 text-sm text-red-700">{{ importError.message }}</p>
@@ -207,20 +209,20 @@
     </div>
 
     <!-- Help Section -->
-    <div class="bg-gray-50 rounded-lg p-6">
-      <h2 class="text-lg font-medium text-gray-900 mb-4">Import Help</h2>
+    <div class="bg-muted rounded-lg p-6">
+      <h2 class="text-lg font-medium text-highlighted mb-4">Import Help</h2>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
-          <h3 class="text-sm font-medium text-gray-900 mb-2">Supported Formats</h3>
-          <ul class="text-sm text-gray-600 space-y-1">
+          <h3 class="text-sm font-medium text-highlighted mb-2">Supported Formats</h3>
+          <ul class="text-sm text-toned space-y-1">
             <li>• ABC notation files (.abc)</li>
             <li>• Files must contain valid ABC headers (T: for title)</li>
             <li>• UTF-8 encoding recommended</li>
           </ul>
         </div>
         <div>
-          <h3 class="text-sm font-medium text-gray-900 mb-2">Import Behavior</h3>
-          <ul class="text-sm text-gray-600 space-y-1">
+          <h3 class="text-sm font-medium text-highlighted mb-2">Import Behavior</h3>
+          <ul class="text-sm text-toned space-y-1">
             <li>• Existing songs are updated if filename matches</li>
             <li>• New songs are created with unique filenames</li>
             <li>• Invalid files are skipped with error messages</li>
@@ -232,9 +234,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, onMounted } from 'vue'
-import { useMutation, useQueryClient, useQuery } from '@tanstack/vue-query'
-import { RouterLink } from 'vue-router'
+import UIcon from '@nuxt/ui/components/Icon.vue'
+import UButton from '@nuxt/ui/components/Button.vue'
+import UCard from '@nuxt/ui/components/Card.vue'
+import UInput from '@nuxt/ui/components/Input.vue'
+import { ref, reactive, onMounted } from 'vue'
+import { useMutation, useQueryClient } from '@tanstack/vue-query'
+
 import { importApi } from '@/services/api'
 import type { ImportResponse } from '@/types/api'
 
@@ -242,11 +248,11 @@ const queryClient = useQueryClient()
 
 // Form state
 const singleFileForm = reactive({
-  file_path: ''
+  file_path: '',
 })
 
 const directoryForm = reactive({
-  directory_path: ''
+  directory_path: '',
 })
 
 // Store last import path data for display
@@ -264,28 +270,16 @@ const loadLastImportPath = async () => {
   }
 }
 
-// Load on mount
-onMounted(loadLastImportPath)
-
-// Load last import path on mount
 onMounted(async () => {
-  console.log('Component mounted, loading last import path...')
-  try {
-    const result = await importApi.getLastImportPath()
-    console.log('Last import path API result:', result)
-    if (result?.path && result.path.trim() !== '' && !directoryForm.directory_path) {
-      console.log('Setting directory path to:', result.path)
-      directoryForm.directory_path = result.path
-    }
-  } catch (err) {
-    console.error('Failed to load last import path:', err)
+  const result = await loadLastImportPath()
+  if (result?.path?.trim() && !directoryForm.directory_path) {
+    directoryForm.directory_path = result.path
   }
 })
 
 // Results state
 const lastImportResult = ref<ImportResponse | null>(null)
 const importError = ref<any>(null)
-
 
 // Single file import mutation
 const { mutate: importFileMutation, isPending: isImportingSingle } = useMutation({
@@ -301,7 +295,7 @@ const { mutate: importFileMutation, isPending: isImportingSingle } = useMutation
   onError: (error) => {
     importError.value = error
     lastImportResult.value = null
-  }
+  },
 })
 
 // Directory import mutation
@@ -321,7 +315,7 @@ const { mutate: importDirectoryMutation, isPending: isImportingDirectory } = use
   onError: (error) => {
     importError.value = error
     lastImportResult.value = null
-  }
+  },
 })
 
 function importSingleFile() {
@@ -331,7 +325,6 @@ function importSingleFile() {
 function importDirectory() {
   importDirectoryMutation({ directory_path: directoryForm.directory_path })
 }
-
 
 async function importLastPath() {
   const result = await loadLastImportPath()
@@ -352,5 +345,4 @@ function clearResults() {
   lastImportResult.value = null
   importError.value = null
 }
-
 </script>
