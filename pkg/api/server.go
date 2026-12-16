@@ -298,6 +298,7 @@ func (s *Server) serveSPA(c *gin.Context) {
 	c.Header("Cache-Control", "no-cache, no-store, must-revalidate") // Don't cache HTML
 	c.Header("Pragma", "no-cache")
 	c.Header("Expires", "0")
+	c.File(indexPath)
 }
 
 // Start starts the API server
