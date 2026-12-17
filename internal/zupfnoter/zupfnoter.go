@@ -3,51 +3,36 @@ package zupfnoter
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"fmt"
 	"log/slog"
 	"os"
 	"os/exec"
-
-	_ "embed"
 )
 
-var (
-	//go:embed zupfnoter-cli.min.js
-	zupfnoter []byte
+//go:embed zupfnoter-cli.min.mjs
+var cli []byte
 
-	ZupfnoterPath string
-)
-
-func init() {
-	ZupfnoterPath = os.Getenv("ZUPFNOTER_PATH")
-	if ZupfnoterPath == "" {
-		tempFile, err := os.CreateTemp("", "zupfnoter-*.js")
-		if err != nil {
-			panic(fmt.Errorf("failed to create temp file: %w", err))
-		}
-		tempFile.Write(zupfnoter)
-		tempFile.Close()
-		ZupfnoterPath = tempFile.Name()
-	}
-}
-
+// Run uses the bundled TypeScript renderer unless a developer supplies a CLI.
 func Run(ctx context.Context, args ...string) (string, string, error) {
-	var stdoutBuf, stderrBuf bytes.Buffer
-
-	if os.Getenv("ZUPFNOTER_DEBUG") != "" {
-		var files []string
-		for _, arg := range args {
-			fc, _ := os.ReadFile(arg)
-			files = append(files, string(fc))
-		}
-		slog.Info("running zupfnoter", "args", args, "files", files)
-		return "", "", nil
+	node, err := exec.LookPath("node")
+	if err != nil {
+		return "", "", fmt.Errorf("Zupfnoter TS requires Node.js on PATH: %w", err)
 	}
-
-	cmd := exec.CommandContext(ctx, "node", append([]string{ZupfnoterPath}, args...)...)
-	cmd.Stdout = &stdoutBuf
-	cmd.Stderr = &stderrBuf
-
-	err := cmd.Run()
-	return stdoutBuf.String(), stderrBuf.String(), err
+	var cmd *exec.Cmd
+	if path := os.Getenv("ZUPFNOTER_PATH"); path != "" {
+		cmd = exec.CommandContext(ctx, node, append([]string{path}, args...)...)
+	} else {
+		// Avoid temporary scripts and module lookup in the installation directory.
+		cmd = exec.CommandContext(ctx, node, append([]string{"--input-type=module", "-"}, args...)...)
+		cmd.Stdin = bytes.NewReader(cli)
+	}
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	err = cmd.Run()
+	if os.Getenv("ZUPFNOTER_DEBUG") != "" {
+		slog.Info("Zupfnoter", "args", cmd.Args, "stdout", stdout.String(), "exit", err)
+	}
+	return stdout.String(), stderr.String(), err
 }

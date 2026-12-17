@@ -2,8 +2,11 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -50,8 +53,8 @@ func TestRenderTocABC(t *testing.T) {
 	if err != nil || !strings.Contains(got, "x4 |]") || !strings.Contains(got, `"text":"01 A \"song\" - extra"`) {
 		t.Fatalf("%v: %s", err, got)
 	}
-	if _, err := (&projectService{}).extractConfigFromABCFile([]byte(got)); err != nil {
-		t.Fatal(err)
+	if _, cfg, ok := strings.Cut(got, zupfnoterConfigString); !ok || !json.Valid([]byte(cfg)) {
+		t.Fatal("missing or invalid TOC config")
 	}
 	custom, err := renderTocABC("X:9\nK:G\nG |\nW:{{TOC}}", songs)
 	if err != nil || custom != "X:9\nK:G\nG |\nW:01 A \"song\" - extra\n" {
@@ -64,5 +67,62 @@ func TestRenderErrorSkipsMinifiedSource(t *testing.T) {
 	err := renderError("toc.abc", "processing", stderr, errors.New("exit status 1"))
 	if len(err.Error()) > 150 || !strings.Contains(err.Error(), "ParserError") {
 		t.Fatal("missing or oversized diagnostic")
+	}
+}
+
+func TestBundledTypeScriptRenderer(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("requires Node.js")
+	}
+	t.Setenv("ZUPFNOTER_PATH", "")
+	dir := t.TempDir()
+	for _, sub := range []string{"abc", "pdf"} {
+		if err := os.Mkdir(filepath.Join(dir, sub), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	input := filepath.Join(dir, "source.abc")
+	const abc = `X:1
+T:Test
+F:other
+K:C
+C D E F|]
+
+%%%%zupfnoter.config
+{"produce":[0],"extract":{"0":{"filenamepart":"original"}}}
+
+%%%%zupfnoter.resources
+{}
+`
+	if err := os.WriteFile(input, []byte(abc), 0644); err != nil {
+		t.Fatal(err)
+	}
+	project := &ent.Project{ShortName: "TS", Config: map[string]any{
+		"extract":        map[string]any{"0": map[string]any{"filenamepart": "#{PREFIX}-#{the_index}"}},
+		"folderPatterns": map[string]any{"*.pdf": "rest", "*_a3.pdf": "large"},
+	}}
+	song := &ent.ProjectSong{}
+	song.Edges.Song = &ent.Song{Filename: "source.abc", Title: "Test", Copyright: "Test"}
+	s := &projectService{}
+	if err := s.buildSong(context.Background(), dir, dir, 1, song, "", project); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.createToc(context.Background(), project, []*ent.ProjectSong{song}, dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{"pdf/other_TS-01_a3.svg", "druckdateien/large/01_other_TS-01_a3.pdf", "referenz/Test/other_TS-01_a3.pdf", "pdf/00_inhaltsverzeichnis_alle Stimmen_a3.pdf"} {
+		data, err := os.ReadFile(filepath.Join(dir, file))
+		if err != nil || len(data) == 0 || strings.HasSuffix(file, ".pdf") && !strings.HasPrefix(string(data), "%PDF-") {
+			t.Errorf("invalid %s: %v", file, err)
+		}
+	}
+	if files, err := filepath.Glob(filepath.Join(dir, "pdf", "*_a4.*")); err != nil || len(files) != 0 {
+		t.Fatalf("unexpected A4 output: %v (%v)", files, err)
+	}
+	if data, err := os.ReadFile(input); err != nil || string(data) != abc {
+		t.Fatal("original changed")
+	}
+	if err := s.renderABC(context.Background(), project, dir, "source.abc", 1, []byte("{"), ""); err == nil || !strings.Contains(err.Error(), "source.abc") {
+		t.Fatalf("expected CLI error, got %v", err)
 	}
 }

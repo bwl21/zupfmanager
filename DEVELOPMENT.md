@@ -167,9 +167,21 @@ zupfmanager/
 VITE_API_BASE_URL=          # Empty for proxy
 
 # Backend
-ZUPFNOTER_PATH=             # Path to zupfnoter CLI
+ZUPFNOTER_PATH=             # Optional external TS CLI entry point (JavaScript)
 ZUPFNOTER_DEBUG=1           # Enable debug mode
 ```
+
+### Updating the embedded renderer
+
+Run `bash internal/zupfnoter/bundle.sh` from the repository root with Git,
+Node.js 22+ and npm. An optional first argument points to a local
+`zupfnoter-ts` Git checkout containing the pinned revision. The script reads
+the exact commit with git archive, installs the production dependency graph
+from the upstream lockfile, bundles the CLI and smoke-tests a real ABC file.
+Go passes the resulting ES module to Node on stdin. The embedded module is
+for batch rendering only. For an update, change the revision in the script,
+review entry point and dependency changes, rebuild and commit the generated
+module together with the script. Run `go test ./...` with Node available.
 
 ### Database
 - **Type**: SQLite

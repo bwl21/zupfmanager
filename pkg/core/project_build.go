@@ -14,7 +14,6 @@ import (
 	"sync"
 	"time"
 
-	"dario.cat/mergo"
 	"github.com/bwl21/zupfmanager/internal/ent"
 	"github.com/bwl21/zupfmanager/internal/ent/projectsong"
 	"github.com/bwl21/zupfmanager/internal/htmlpdf"
@@ -161,21 +160,6 @@ func (s *projectService) buildProject(ctx context.Context, abcFileDir, outputDir
 		return fmt.Errorf("song build failed: %w", err)
 	}
 
-	updateProgress(75, "Processing copyright information")
-
-	copyrightNames := s.getCopyrightNames(project)
-	slog.Info("Copyright Names", "names", copyrightNames)
-
-	err = s.createCopyrightDirectories(outputDir, copyrightNames)
-	if err != nil {
-		return fmt.Errorf("failed to create copyright directories: %w", err)
-	}
-
-	err = s.copyPdfsToCopyrightDirectories(project, outputDir)
-	if err != nil {
-		return fmt.Errorf("failed to copy PDFs to copyright directories: %w", err)
-	}
-
 	updateProgress(80, "Creating table of contents")
 	if err := s.createToc(context.Background(), project, projectSongs, outputDir); err != nil {
 		return fmt.Errorf("failed to create table of contents: %w", err)
@@ -222,17 +206,6 @@ func (s *projectService) buildProject(ctx context.Context, abcFileDir, outputDir
 // Rest of the helper functions...
 // (I'll add them in the next step to keep this manageable)
 
-// getCopyrightNames returns a slice of copyright names used in the project.
-func (s *projectService) getCopyrightNames(project *ent.Project) []string {
-	copyrightNames := make([]string, 0)
-	for _, ps := range project.Edges.ProjectSongs {
-		if ps.Edges.Song.Copyright != "" {
-			copyrightNames = append(copyrightNames, ps.Edges.Song.Copyright)
-		}
-	}
-	return copyrightNames
-}
-
 func (s *projectService) createToc(ctx context.Context, project *ent.Project, projectSongs []*ent.ProjectSong, outputDir string) error {
 	templateFile := filepath.Join(project.ShortName, "tpl", "999_inhaltsverzeichnis_template.abc")
 	toctemplateBytes, err := os.ReadFile(templateFile)
@@ -258,18 +231,7 @@ func (s *projectService) createToc(ctx context.Context, project *ent.Project, pr
 		return fmt.Errorf("failed to write toc file: %w", err)
 	}
 
-	stdOutBuf, stdErrBuf, err := zupfnoter.Run(ctx, filepath.Join(outputDir, "abc", tocSongFilename), filepath.Join(outputDir, "pdf"))
-	if err != nil {
-		return renderError(tocSongFilename, stdOutBuf, stdErrBuf, err)
-	}
-
-	// Distribute the table of contents PDF to the print files directories.
-	err = s.distributeZupfnoterOutput(project, tocSongFilename, outputDir, 0)
-	if err != nil {
-		return fmt.Errorf("failed to distribute Zupfnoter output: %w", err)
-	}
-
-	return nil
+	return s.renderABC(ctx, project, outputDir, tocSongFilename, 0, nil, "")
 }
 
 func (s *projectService) createHTMLToc(ctx context.Context, project *ent.Project, projectSongs []*ent.ProjectSong, outputDir string) error {
@@ -524,60 +486,29 @@ func (s *projectService) buildSong(ctx context.Context, abcFileDir, outputDir st
 		return fmt.Errorf("failed to read ABC file: %w", err)
 	}
 
-	fileConfig, err := s.extractConfigFromABCFile(abcFile)
-	if err != nil {
-		return fmt.Errorf("failed to extract config from ABC file: %w", err)
+	// The TS CLI overlays project values on the embedded song config.
+	// Keep manager-specific settings out of the renderer.
+	config := make(map[string]any)
+	for k, v := range project.Config {
+		if k != "folderPatterns" {
+			config[k] = v
+		}
 	}
-
-	projectConfigBytes, err := json.Marshal(song.Edges.Project.Config)
+	projectConfigBytes, err := json.Marshal(config)
 	if err != nil {
 		return fmt.Errorf("failed to marshal project config: %w", err)
 	}
-	fc := bytes.ReplaceAll(projectConfigBytes, []byte("#{PREFIX}"), []byte(song.Edges.Project.ShortName))
+	fc := bytes.ReplaceAll(projectConfigBytes, []byte("#{PREFIX}"), []byte(project.ShortName))
 	fc = bytes.ReplaceAll(fc, []byte("#{the_index}"), []byte(fmt.Sprintf("%02d", songIndex)))
 	fc = bytes.ReplaceAll(fc, []byte("#{sampleId}"), []byte(projectSampleId))
 
-	var finalConfig map[string]any
-	err = json.Unmarshal(fc, &finalConfig)
-	if err != nil {
-		return fmt.Errorf("failed to unmarshal project config: %w", err)
-	}
-
-	err = mergo.Merge(&finalConfig, fileConfig)
-	if err != nil {
-		return fmt.Errorf("failed to merge config: %w", err)
-	}
-
-	tempConfigFile, err := os.CreateTemp("", "zupfnoter-*.json")
-	if err != nil {
-		return fmt.Errorf("failed to create temp file: %w", err)
-	}
-	json.NewEncoder(tempConfigFile).Encode(finalConfig)
-	tempConfigFile.Close()
-
-	defer os.Remove(tempConfigFile.Name())
 	name := filepath.Base(song.Edges.Song.Filename)
 	input := filepath.Join(outputDir, "abc", name)
 	if err := os.WriteFile(input, renderableABC(abcFile, name), 0644); err != nil {
 		return fmt.Errorf("write ABC copy: %w", err)
 	}
-	stdout, stderr, err := zupfnoter.Run(ctx, input, filepath.Join(outputDir, "pdf"), tempConfigFile.Name())
-	if err != nil {
-		return renderError(name, stdout, stderr, err)
-	}
-
-	err = s.distributeZupfnoterOutput(project, song.Edges.Song.Filename, outputDir, songIndex)
-	if err != nil {
-		return fmt.Errorf("failed to distribute Zupfnoter output: %w", err)
-	}
-
-	logFN := fmt.Sprintf("%s.err.log", name)
-	err = os.Rename(
-		filepath.Join(outputDir, "pdf", logFN),
-		filepath.Join(outputDir, "log", logFN),
-	)
-	if err != nil {
-		return fmt.Errorf("failed to rename log file: %w", err)
+	if err := s.renderABC(ctx, project, outputDir, name, songIndex, fc, song.Edges.Song.Copyright); err != nil {
+		return err
 	}
 
 	// HTML-zu-PDF Konvertierung (optional)
@@ -585,6 +516,11 @@ func (s *projectService) buildSong(ctx context.Context, abcFileDir, outputDir st
 	if err != nil {
 		// Log error but don't fail the whole build for HTML conversion
 		slog.Warn("HTML to PDF conversion failed", "song", song.Edges.Song.Title, "error", err)
+	} else if owner := song.Edges.Song.Copyright; owner != "" {
+		pdf := filepath.Join(outputDir, "pdf", strings.TrimSuffix(name, ".abc")+"_noten.pdf")
+		if _, err := os.Stat(pdf); err == nil {
+			return s.copyReference(outputDir, owner, pdf)
+		}
 	}
 
 	return nil
@@ -678,23 +614,6 @@ func (s *projectService) distributeHTMLPDF(project *ent.Project, htmlFilename st
 	return nil
 }
 
-func (s *projectService) extractConfigFromABCFile(abcFile []byte) (map[string]any, error) {
-	configLine := bytes.Index(abcFile, []byte(zupfnoterConfigString))
-	if configLine == -1 {
-		return make(map[string]any), nil
-	}
-	config := bytes.TrimSpace(abcFile[configLine+len(zupfnoterConfigString):])
-
-	var configMap map[string]any
-	err := json.Unmarshal(config, &configMap)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse config: %w", err)
-	}
-	return configMap, nil
-}
-
-// Add remaining helper functions...
-
 func (s *projectService) getFolderPatterns(project *ent.Project) map[string]string {
 	folderPatterns := map[string]string{
 		"*_-A*_a3.pdf":          "klein",
@@ -704,6 +623,7 @@ func (s *projectService) getFolderPatterns(project *ent.Project) map[string]stri
 		"*_-X*_a3.pdf":          "gross",
 		"*_noten.pdf":           "noten",
 		"*_alle_Stimmen_a3.pdf": "alle_Stimmen",
+		"*_alle Stimmen_a3.pdf": "alle_Stimmen",
 	}
 
 	if configPatterns, ok := project.Config["folderPatterns"].(map[string]interface{}); ok {
@@ -718,23 +638,74 @@ func (s *projectService) getFolderPatterns(project *ent.Project) map[string]stri
 	return folderPatterns
 }
 
-func (s *projectService) distributeZupfnoterOutput(project *ent.Project, baseFilename string, outputDir string, songIndex int) error {
-	pdfDir := filepath.Join(outputDir, "pdf")
-	baseFilenameWithoutExt := strings.TrimSuffix(baseFilename, ".abc")
-	pattern := filepath.Join(pdfDir, filepath.Base(baseFilenameWithoutExt)+"*.pdf")
-	files, err := filepath.Glob(pattern)
+// Render each song separately. F: can differ from the input filename and
+// concurrent songs may share a prefix, so a glob in the shared PDF folder
+// cannot reliably identify the outputs of this invocation.
+func (s *projectService) renderABC(ctx context.Context, project *ent.Project, outputDir, name string, songIndex int, config []byte, owner string) error {
+	stage, err := os.MkdirTemp(outputDir, ".render-")
 	if err != nil {
-		return fmt.Errorf("failed to glob PDF files: %w", err)
+		return err
 	}
-
+	defer os.RemoveAll(stage)
+	args := []string{filepath.Join(outputDir, "abc", name), stage}
+	if config != nil {
+		path := filepath.Join(stage, "project.json")
+		if err := os.WriteFile(path, config, 0600); err != nil {
+			return err
+		}
+		args = append(args, path)
+	}
+	// The TS CLI otherwise emits both A3 and segmented A4 copies.
+	args = append(args, "--format", "A3")
+	stdout, stderr, err := zupfnoter.Run(ctx, args...)
+	if err != nil {
+		return renderError(name, stdout, stderr, err)
+	}
+	entries, err := os.ReadDir(stage)
+	if err != nil {
+		return err
+	}
+	var files []string
+	for _, entry := range entries {
+		file := entry.Name()
+		switch {
+		case strings.HasSuffix(file, ".pdf"), strings.HasSuffix(file, ".svg"):
+			path := filepath.Join(outputDir, "pdf", file)
+			// Publish without overwriting outputs from a different song.
+			if err := copyFileWithFlags(filepath.Join(stage, file), path, os.O_EXCL); err != nil {
+				return fmt.Errorf("publish %s for %s: %w", file, name, err)
+			}
+			if strings.HasSuffix(file, ".pdf") {
+				files = append(files, path)
+			}
+		case file == name+".err.log":
+			if err := os.Rename(filepath.Join(stage, file), filepath.Join(outputDir, "log", file)); err != nil {
+				return err
+			}
+		}
+	}
+	if len(files) == 0 {
+		return fmt.Errorf("Zupfnoter produced no PDF for %s", name)
+	}
 	folderPatterns := s.getFolderPatterns(project)
+	patterns := make([]string, 0, len(folderPatterns))
+	for pattern := range folderPatterns {
+		patterns = append(patterns, pattern)
+	}
+	// Try more specific rules before the *.pdf fallback.
+	sort.Strings(patterns)
+	sort.SliceStable(patterns, func(i, j int) bool { return len(patterns[i]) > len(patterns[j]) })
 
 	for _, pdfFile := range files {
 		filename := filepath.Base(pdfFile)
+		if err := s.copyReference(outputDir, owner, pdfFile); err != nil {
+			return err
+		}
 		newFilename := fmt.Sprintf("%02d_%s", songIndex, filename)
 		var targetDir string
 
-		for pattern, folder := range folderPatterns {
+		for _, pattern := range patterns {
+			folder := folderPatterns[pattern]
 			matched, err := filepath.Match(pattern, filename)
 			if err != nil {
 				return fmt.Errorf("failed to match pattern: %w", err)
@@ -766,6 +737,10 @@ func (s *projectService) distributeZupfnoterOutput(project *ent.Project, baseFil
 }
 
 func (s *projectService) copyFile(src, dst string) error {
+	return copyFileWithFlags(src, dst, os.O_TRUNC)
+}
+
+func copyFileWithFlags(src, dst string, flags int) error {
 	sourceFileStat, err := os.Stat(src)
 	if err != nil {
 		return err
@@ -781,13 +756,16 @@ func (s *projectService) copyFile(src, dst string) error {
 	}
 	defer source.Close()
 
-	destination, err := os.Create(dst)
+	destination, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|flags, 0666)
 	if err != nil {
 		return err
 	}
-	defer destination.Close()
 	_, err = io.Copy(destination, source)
-	return err
+	closeErr := destination.Close()
+	if err != nil {
+		return err
+	}
+	return closeErr
 }
 
 // sanitizePDF cleans and optimizes a PDF file
@@ -913,61 +891,19 @@ func (s *projectService) mergePDFs(dir, dest string) error {
 	return nil
 }
 
-func (s *projectService) createCopyrightDirectory(outputDir string, copyrightName string) error {
-	dirPath := filepath.Join(outputDir, "referenz", copyrightName)
-	if _, err := os.Stat(dirPath); os.IsNotExist(err) {
-		err := os.MkdirAll(dirPath, 0755)
-		if err != nil {
-			return err
-		}
+// Use actual rendered filenames, including any F: override, for references.
+func (s *projectService) copyReference(outputDir, owner, pdf string) error {
+	if owner == "" {
+		return nil
 	}
-	return nil
-}
-
-func (s *projectService) createCopyrightDirectories(outputDir string, copyrightNames []string) error {
-	for _, copyrightName := range copyrightNames {
-		err := s.createCopyrightDirectory(outputDir, copyrightName)
-		if err != nil {
-			return err
-		}
+	if !filepath.IsLocal(owner) {
+		return fmt.Errorf("invalid copyright directory %q", owner)
 	}
-	return nil
-}
-
-func (s *projectService) copyPdfsToCopyrightDirectories(project *ent.Project, outputDir string) error {
-	if project.Edges.ProjectSongs == nil {
-		return fmt.Errorf("project songs not loaded")
+	dir := filepath.Join(outputDir, "referenz", owner)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return err
 	}
-
-	copyrightGroups := make(map[string][]*ent.ProjectSong)
-	for _, ps := range project.Edges.ProjectSongs {
-		if ps.Edges.Song.Copyright != "" {
-			copyrightGroups[ps.Edges.Song.Copyright] = append(copyrightGroups[ps.Edges.Song.Copyright], ps)
-		}
-	}
-
-	for copyrightName, songs := range copyrightGroups {
-		copyrightDir := filepath.Join(outputDir, "referenz", copyrightName)
-
-		for _, song := range songs {
-			sourcePattern := filepath.Join(outputDir, "pdf", strings.TrimSuffix(song.Edges.Song.Filename, ".abc")+"*.pdf")
-			files, err := filepath.Glob(sourcePattern)
-			if err != nil {
-				return fmt.Errorf("failed to glob files for song %s: %w", song.Edges.Song.Title, err)
-			}
-
-			for _, file := range files {
-				filename := filepath.Base(file)
-				destFile := filepath.Join(copyrightDir, filename)
-				err = s.copyFile(file, destFile)
-				if err != nil {
-					return fmt.Errorf("failed to copy file %s to %s: %w", file, destFile, err)
-				}
-			}
-		}
-	}
-
-	return nil
+	return s.copyFile(pdf, filepath.Join(dir, filepath.Base(pdf)))
 }
 
 // Supply missing ABC reference and output name only in the build copy.

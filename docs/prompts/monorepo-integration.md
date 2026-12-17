@@ -48,8 +48,10 @@ Zurückschreiben von ABC-Dateien. Die Integration muss ohne diesen Dienst laufen
 6. **CLI ausliefern.** Baue die TS-CLI samt Workspace-Abhängigkeiten im
    Releaseprozess. Nutze die bestehende Batch-Schnittstelle in
    `apps/cli/src/index.ts` mit der optionalen JSON-Datei als drittem Argument.
-   Teste Aufrufe mit und ohne diese Datei. Passe die Logbehandlung in
-   `pkg/core/project_build.go` an. Ein erfolgreicher TS-Lauf ohne
+   Übernimm den eingebetteten Renderer aus `internal/zupfnoter` und ersetze
+   den Git-Download beim Bündeln durch die lokalen Workspace-Quellen.
+   Erhalte `--format A3` für Stücke und ABC-Inhaltsverzeichnis. Teste
+   Aufrufe mit und ohne externe Konfiguration. Ein erfolgreicher TS-Lauf ohne
    `.abc.err.log` muss gelingen. Ein Fehler beim Rendern muss weiterhin
    den Build mit einer verständlichen Diagnose abbrechen.
    Verwende dieselbe effektive Konfiguration wie die Vorschau.

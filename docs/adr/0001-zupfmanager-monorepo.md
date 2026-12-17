@@ -50,7 +50,8 @@ Die effektive Konfiguration wird für denselben Stückindex und dieselben
 Build-Parameter einmal nach den bestehenden Vorrangregeln ermittelt und für
 Vorschau und Druck verwendet. Sie darf nie in das Original zurückfließen.
 
-Zupfmanager enthält aktuell die ältere CLI `1.15-1-g79f36737`.
+Die ursprüngliche CLI `1.15-1-g79f36737` wurde im Feature-Branch durch
+das eingebettete Bundle von Zupfnoter TS 0.18.3 ersetzt.
 Zupfnoter TS enthält bereits `@zupfnoter/cli` in `apps/cli`. Deren
 Batch-Aufruf `zupfnoter <sourcepattern> <targetfolder> [config.json]`
 unterstützt die separate Projektkonfiguration als drittes Argument.
@@ -59,8 +60,8 @@ Werten. Der TS-Renderer schreibt SVG und PDF. Der Manager muss auch ohne
 die bisher erwartete Datei `<datei>.abc.err.log` einen erfolgreichen Lauf
 erkennen und Fehler über Exitcode und Standardfehlerausgabe melden.
 
-Die Umstellung erfolgt
-nach Vergleich von Auszügen, Dateinamen, Formaten und Druckmappen. Der
+Für Stücke und ABC-Inhaltsverzeichnis setzt der Manager `--format A3`.
+So werden keine zusätzlichen segmentierten A4-Seiten einsortiert. Der
 CLI-Pfad entfällt für Anwender. Die Node-Laufzeit bleibt zunächst Voraussetzung.
 
 ## Alternativen und Folgen
@@ -80,7 +81,8 @@ Wir behalten deshalb das Go-Backend bei.
 Der [Integrationsauftrag](../prompts/monorepo-integration.md) trennt Import,
 Vorschau, Editor und CLI in prüfbare Schritte. Bis zur Abnahme bleibt der
 bisherige Release nutzbar. Der Import erfordert keine Datenbankmigration.
-Bei Abweichungen im Druck bleibt der bisherige Renderer verfügbar.
+Für Vergleiche mit der alten CLI kann der Stand vor der Umstellung in
+einem separaten Checkout gebaut werden.
 
 Der [Speicherdienst](../features/speicherdienst.md) erhält einen eigenen
 Auftrag und eine eigene Freigabe. Erst dieses Feature ermöglicht das
