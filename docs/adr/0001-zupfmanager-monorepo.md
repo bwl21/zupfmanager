@@ -50,9 +50,16 @@ Die effektive Konfiguration wird für denselben Stückindex und dieselben
 Build-Parameter einmal nach den bestehenden Vorrangregeln ermittelt und für
 Vorschau und Druck verwendet. Sie darf nie in das Original zurückfließen.
 
-Die bisherige CLI erhält eine separate JSON-Datei. Die TS-CLI dokumentiert
-eingebettete Konfiguration. Ein Adapter übergibt die effektiven Werte genau
-einmal, gegebenenfalls in einer temporären ABC-Kopie. Die Umstellung erfolgt
+Zupfmanager enthält aktuell die ältere CLI `1.15-1-g79f36737`.
+Zupfnoter TS enthält bereits `@zupfnoter/cli` in `apps/cli`. Deren
+Batch-Aufruf `zupfnoter <sourcepattern> <targetfolder> [config.json]`
+unterstützt die separate Projektkonfiguration als drittes Argument.
+Wir nutzen diese Schnittstelle und prüfen den Vorrang gegenüber eingebetteten
+Werten. Der TS-Renderer schreibt SVG und PDF. Der Manager muss auch ohne
+die bisher erwartete Datei `<datei>.abc.err.log` einen erfolgreichen Lauf
+erkennen und Fehler über Exitcode und Standardfehlerausgabe melden.
+
+Die Umstellung erfolgt
 nach Vergleich von Auszügen, Dateinamen, Formaten und Druckmappen. Der
 CLI-Pfad entfällt für Anwender. Die Node-Laufzeit bleibt zunächst Voraussetzung.
 

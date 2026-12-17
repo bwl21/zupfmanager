@@ -46,8 +46,13 @@ Zurückschreiben von ABC-Dateien. Die Integration muss ohne diesen Dienst laufen
    Zeige aufgelöste Werte schreibgeschützt an. Teste die Vorrangregeln
    einschließlich verschachtelter Werte und Listen gegen den Referenzbuild.
 6. **CLI ausliefern.** Baue die TS-CLI samt Workspace-Abhängigkeiten im
-   Releaseprozess. Prüfe Argumente und Ausgabekonventionen am tatsächlichen
-   CLI-Code. Verwende dieselbe effektive Konfiguration wie die Vorschau.
+   Releaseprozess. Nutze die bestehende Batch-Schnittstelle in
+   `apps/cli/src/index.ts` mit der optionalen JSON-Datei als drittem Argument.
+   Teste Aufrufe mit und ohne diese Datei. Passe die Logbehandlung in
+   `pkg/core/project_build.go` an. Ein erfolgreicher TS-Lauf ohne
+   `.abc.err.log` muss gelingen. Ein Fehler beim Rendern muss weiterhin
+   den Build mit einer verständlichen Diagnose abbrechen.
+   Verwende dieselbe effektive Konfiguration wie die Vorschau.
    Teste einen installierten Release außerhalb des Checkouts ohne gesetztes
    `ZUPFNOTER_PATH`. Dokumentiere die benötigte Node-Version und melde eine
    fehlende Laufzeit verständlich. Bei Druckabweichungen behalte den bisherigen
