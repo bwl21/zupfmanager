@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	Version   = "0.4.0" // Standardwert für lokale Builds
+	Version   = "0.5.0" // Standardwert für lokale Builds
 	GitCommit = "dirty" // Standardwert für uncommitted changes
 )
 
@@ -31,11 +31,11 @@ Zupfmanager unterstützt:
 - Hinzufügen, Entfernen und Verwalten von Lieder innerhalb von Projekten
 - Erstellen von Notenblättern
 - Importieren von ABC-Dateien
-- Interaktion mit einer Terminalbenutzeroberfläche
+- Verwaltung im Browser mit integriertem Handbuch
 
 Beispiele:
   # API-Server mit Frontend starten (nach 'make build')
-  ./dist/zupfmanager api --port 8080 --frontend dist/frontend
+  ./dist/zupfmanager api --port 8080
   
   # Entwicklungsserver starten
   make dev

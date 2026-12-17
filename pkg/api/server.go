@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"mime"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -18,16 +19,19 @@ import (
 	"github.com/bwl21/zupfmanager/pkg/api/handlers"
 	"github.com/bwl21/zupfmanager/pkg/core"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
 // Server represents the API server
 type Server struct {
-	router   *gin.Engine
-	services *core.Services
-	server   *http.Server
-	
+	router     *gin.Engine
+	services   *core.Services
+	server     *http.Server
+	instanceID string
+	shutdown   chan struct{}
+
 	// Handlers
 	importHandler      *handlers.ImportHandler
 	projectHandler     *handlers.ProjectHandler
@@ -38,7 +42,7 @@ type Server struct {
 	frontendPath string
 	frontendFS   fs.FS
 	useEmbedded  bool
-	
+
 	// Version info
 	version   string
 	gitCommit string
@@ -73,6 +77,9 @@ func NewServer(services *core.Services, opts ...ServerOptions) *Server {
 	
 	s := &Server{
 		router:             router,
+		instanceID:         uuid.NewString(),
+		shutdown:           make(chan struct{}, 1),
+		server:             &http.Server{Handler: router},
 		services:           services,
 		importHandler:      handlers.NewImportHandler(services),
 		projectHandler:     handlers.NewProjectHandler(services),
@@ -102,6 +109,7 @@ func (s *Server) RegisterRoutes() {
 
 	// Version info (root level)
 	s.router.GET("/api/version", s.versionInfo)
+	s.router.POST("/api/shutdown", s.requestShutdown)
 
 	// API v1 routes
 	v1 := s.router.Group("/api/v1")
@@ -300,22 +308,25 @@ func (s *Server) serveSPA(c *gin.Context) {
 	c.File(indexPath)
 }
 
-// Start starts the API server
-func (s *Server) Start(port int) error {
-	s.RegisterRoutes()
-	return s.startServer(port)
+// ListenLocal reserves the port before the caller opens a database or browser.
+func ListenLocal(port int) (net.Listener, error) {
+	return net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
 }
 
-func (s *Server) startServer(port int) error {
-	addr := fmt.Sprintf("0.0.0.0:%d", port)
-	
-	s.server = &http.Server{
-		Addr:    addr,
-		Handler: s.router,
+// Start starts the API server on the loopback interface.
+func (s *Server) Start(port int) error {
+	listener, err := ListenLocal(port)
+	if err != nil {
+		return err
 	}
-	
-	slog.Info("Starting API server", "addr", addr)
-	return s.server.ListenAndServe()
+	return s.Serve(listener)
+}
+
+// Serve takes ownership of an already bound listener.
+func (s *Server) Serve(listener net.Listener) error {
+	s.RegisterRoutes()
+	slog.Info("Starting API server", "url", "http://"+listener.Addr().String())
+	return s.server.Serve(listener)
 }
 
 // Stop gracefully stops the API server
@@ -431,6 +442,7 @@ func (s *Server) versionInfo(c *gin.Context) {
 		"git_commit":      gitCommit,
 		"timestamp":       time.Now().UTC().Format(time.RFC3339),
 		"working_dir":     workingDir,
+		"instance_id":     s.instanceID,
 	})
 }
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/bwl21/zupfmanager/internal/database"
@@ -25,25 +26,26 @@ var (
 	ErrBuildInProgress       = errors.New("build already in progress")
 )
 
-// In-memory build tracking (in production, this would be in database or cache)
-var (
-	buildStatuses = make(map[string]*BuildStatus)
-	buildResults  = make(map[string]*BuildResult)
-)
-
 // projectService implements ProjectService interface
 type projectService struct {
 	db         *database.Client
 	config     ConfigService
 	fileSystem FileSystemService
+
+	buildMu       sync.Mutex
+	stopping      bool
+	buildStatuses map[string]*BuildStatus
+	buildResults  map[string]*BuildResult
 }
 
 // NewProjectServiceWithDeps creates a new project service with dependencies
 func NewProjectServiceWithDeps(db *database.Client, config ConfigService, fileSystem FileSystemService) ProjectService {
 	return &projectService{
-		db:         db,
-		config:     config,
-		fileSystem: fileSystem,
+		db:            db,
+		config:        config,
+		fileSystem:    fileSystem,
+		buildStatuses: make(map[string]*BuildStatus),
+		buildResults:  make(map[string]*BuildResult),
 	}
 }
 
@@ -358,6 +360,19 @@ func (s *projectService) ListProjectSongs(ctx context.Context, projectID int) ([
 	return projectSongs, nil
 }
 
+// PrepareShutdown atomically checks for active work and blocks new builds.
+func (s *projectService) PrepareShutdown() bool {
+	s.buildMu.Lock()
+	defer s.buildMu.Unlock()
+	for _, result := range s.buildResults {
+		if result.Status == "pending" || result.Status == "running" {
+			return false
+		}
+	}
+	s.stopping = true
+	return true
+}
+
 // BuildProject starts a project build operation
 func (s *projectService) BuildProject(ctx context.Context, req BuildProjectRequest) (*BuildResult, error) {
 	// Validate input
@@ -390,6 +405,12 @@ func (s *projectService) BuildProject(ctx context.Context, req BuildProjectReque
 		req.OutputDir = entProject.ShortName
 	}
 
+	s.buildMu.Lock()
+	defer s.buildMu.Unlock()
+	if s.stopping {
+		return nil, errors.New("server is stopping")
+	}
+
 	// Initialize build status
 	now := time.Now().Format(time.RFC3339)
 	buildStatus := &BuildStatus{
@@ -398,7 +419,7 @@ func (s *projectService) BuildProject(ctx context.Context, req BuildProjectReque
 		Message:   "Build queued",
 		StartedAt: now,
 	}
-	buildStatuses[buildID] = buildStatus
+	s.buildStatuses[buildID] = buildStatus
 
 	// Initialize build result
 	buildResult := &BuildResult{
@@ -408,29 +429,36 @@ func (s *projectService) BuildProject(ctx context.Context, req BuildProjectReque
 		OutputDir: req.OutputDir,
 		StartedAt: now,
 	}
-	buildResults[buildID] = buildResult
+	s.buildResults[buildID] = buildResult
 
 	// Start build in background (simplified version using CLI command)
 	go s.executeBuild(buildID, req)
 
-	return buildResult, nil
+	snapshot := *buildResult
+	return &snapshot, nil
 }
 
 // GetBuildStatus returns the current status of a build
 func (s *projectService) GetBuildStatus(ctx context.Context, buildID string) (*BuildStatus, error) {
-	status, exists := buildStatuses[buildID]
+	s.buildMu.Lock()
+	defer s.buildMu.Unlock()
+	status, exists := s.buildStatuses[buildID]
 	if !exists {
 		return nil, ErrBuildNotFound
 	}
-	return status, nil
+	snapshot := *status
+	return &snapshot, nil
 }
 
 // ListBuilds returns all builds for a project
 func (s *projectService) ListBuilds(ctx context.Context, projectID int) ([]*BuildResult, error) {
+	s.buildMu.Lock()
+	defer s.buildMu.Unlock()
 	var results []*BuildResult
-	for _, result := range buildResults {
+	for _, result := range s.buildResults {
 		if result.ProjectID == projectID {
-			results = append(results, result)
+			snapshot := *result
+			results = append(results, &snapshot)
 		}
 	}
 	return results, nil
@@ -438,11 +466,12 @@ func (s *projectService) ListBuilds(ctx context.Context, projectID int) ([]*Buil
 
 // ClearBuildHistory removes all build history for a project
 func (s *projectService) ClearBuildHistory(ctx context.Context, projectID int) error {
-	// Remove all builds for this project from buildResults
-	for buildID, result := range buildResults {
-		if result.ProjectID == projectID {
-			delete(buildResults, buildID)
-			delete(buildStatuses, buildID)
+	s.buildMu.Lock()
+	defer s.buildMu.Unlock()
+	for buildID, result := range s.buildResults {
+		if result.ProjectID == projectID && result.Status != "pending" && result.Status != "running" {
+			delete(s.buildResults, buildID)
+			delete(s.buildStatuses, buildID)
 		}
 	}
 	return nil
@@ -450,19 +479,23 @@ func (s *projectService) ClearBuildHistory(ctx context.Context, projectID int) e
 
 // executeBuild runs the actual build process in background
 func (s *projectService) executeBuild(buildID string, req BuildProjectRequest) {
-	status := buildStatuses[buildID]
-	result := buildResults[buildID]
+	s.buildMu.Lock()
+	status := s.buildStatuses[buildID]
+	result := s.buildResults[buildID]
 
 	// Update status to running
 	status.Status = "running"
 	status.Progress = 10
 	status.Message = "Starting build process"
 	result.Status = "running"
+	s.buildMu.Unlock()
 
 	// Create progress callback
 	progressCallback := func(progress int, message string) {
+		s.buildMu.Lock()
 		status.Progress = progress
 		status.Message = message
+		s.buildMu.Unlock()
 		slog.Info("Build progress", "buildID", buildID, "progress", progress, "message", message)
 	}
 
@@ -471,6 +504,8 @@ func (s *projectService) executeBuild(buildID string, req BuildProjectRequest) {
 	err := s.ExecuteProjectBuildWithProgress(ctx, req, progressCallback)
 
 	now := time.Now().Format(time.RFC3339)
+	s.buildMu.Lock()
+	defer s.buildMu.Unlock()
 	result.CompletedAt = now
 	status.CompletedAt = now
 

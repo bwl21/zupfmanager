@@ -124,6 +124,7 @@ type SearchOptions struct {
 
 // ProjectService interface defines project operations
 type ProjectService interface {
+	PrepareShutdown() bool
 	Create(ctx context.Context, req CreateProjectRequest) (*Project, error)
 	Update(ctx context.Context, req UpdateProjectRequest) (*Project, error)
 	List(ctx context.Context) ([]*Project, error)

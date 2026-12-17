@@ -10,6 +10,11 @@ import { useRoute } from 'vue-router'
 import { ref } from 'vue'
 import { useToast } from '@nuxt/ui/composables/useToast'
 
+import { useConfirm } from '../useConfirm'
+
+const emit = defineEmits<{ stopped: [folder: string] }>()
+const confirm = useConfirm()
+const stopping = ref(false)
 const route = useRoute()
 const toast = useToast()
 const links = [
@@ -17,15 +22,51 @@ const links = [
   { to: '/projects', label: 'Projects', icon: 'i-lucide-folders' },
   { to: '/songs', label: 'Songs', icon: 'i-lucide-music-2' },
   { to: '/import', label: 'Import', icon: 'i-lucide-import' },
+  { to: '/handbuch', label: 'Handbuch', icon: 'i-lucide-book-open' },
 ]
 const { data } = useQuery({
   queryKey: ['version'],
-  queryFn: async (): Promise<{ working_dir: string; version: string; git_commit?: string }> => {
+  staleTime: Infinity, // Never adopt a new instance in an old tab.
+  queryFn: async (): Promise<{
+    working_dir: string
+    version: string
+    git_commit?: string
+    instance_id?: string
+  }> => {
     const response = await fetch('/api/version')
     if (!response.ok) throw new Error(response.statusText)
     return response.json()
   },
 })
+async function stopServer() {
+  const instance = data.value
+  if (!instance?.instance_id || stopping.value) return
+  const ok = await confirm(
+    `Zupfmanager für diesen Arbeitsordner beenden?\n\n${instance.working_dir}\n\nAlle Tabs dieses Servers verlieren die Verbindung. Andere Arbeitsordner bleiben geöffnet.`,
+    'Server stoppen',
+  )
+  if (!ok) return
+  stopping.value = true
+  try {
+    const response = await fetch('/api/shutdown', {
+      method: 'POST',
+      headers: { 'X-Zupfmanager-Instance': instance.instance_id },
+    })
+    if (response.status === 202) emit('stopped', instance.working_dir)
+    else if (response.status === 409)
+      toast.add({ title: 'Ein Build läuft. Warte, bis er abgeschlossen ist.', color: 'warning' })
+    else
+      toast.add({
+        title: 'Server nicht gestoppt. Lade die Seite neu und prüfe den Arbeitsordner.',
+        color: 'error',
+      })
+  } catch {
+    toast.add({ title: 'Der Server ist nicht erreichbar.', color: 'error' })
+  } finally {
+    stopping.value = false
+  }
+}
+
 const isOpening = ref(false)
 async function openInFileExplorer() {
   isOpening.value = true
@@ -42,7 +83,7 @@ async function openInFileExplorer() {
 
 <template>
   <header class="sticky top-0 z-30 bg-default border-b border-default">
-    <UContainer class="max-w-none flex flex-wrap items-center gap-x-8 gap-y-3 py-4">
+    <UContainer class="max-w-none flex flex-wrap items-center gap-x-4 gap-y-3 py-4 print:hidden">
       <ULink
         to="/"
         class="flex items-center gap-2.5 text-xl tracking-tight font-bold text-highlighted"
@@ -54,7 +95,7 @@ async function openInFileExplorer() {
       </ULink>
       <nav
         aria-label="Main"
-        class="order-last w-full flex justify-between gap-1 lg:order-none lg:w-auto"
+        class="order-last w-full flex justify-between gap-1 xl:order-none xl:w-auto"
       >
         <UButton
           v-for="link in links"
@@ -66,7 +107,7 @@ async function openInFileExplorer() {
           color="neutral"
           active-color="primary"
           active-variant="soft"
-          class="flex-col sm:flex-row text-xs sm:text-sm px-2 sm:px-3"
+          class="flex-col sm:flex-row text-[11px] sm:text-sm px-1 sm:px-2"
         >
           {{ link.label }}
         </UButton>
@@ -81,14 +122,26 @@ async function openInFileExplorer() {
             :loading="isOpening"
             @click="openInFileExplorer"
           >
-            <span class="hidden xl:block truncate max-w-48 text-xs font-mono">{{
-              data.working_dir
+            <span class="hidden sm:block truncate max-w-28 2xl:max-w-48 text-xs font-mono">{{
+              data.working_dir.split('/').pop() || data.working_dir
             }}</span>
           </UButton>
         </UTooltip>
-        <UBadge color="neutral" variant="subtle" size="sm"
+        <UBadge color="neutral" variant="subtle" size="sm" class="hidden sm:inline-flex"
           >{{ data.version }} {{ data.git_commit?.slice(0, 7) }}</UBadge
         >
+        <UTooltip v-if="data.instance_id" text="Server stoppen">
+          <UButton
+            aria-label="Server stoppen"
+            icon="i-lucide-power"
+            color="error"
+            variant="ghost"
+            :loading="stopping"
+            @click="stopServer"
+          >
+            <span class="hidden md:inline">Server stoppen</span>
+          </UButton>
+        </UTooltip>
       </div>
     </UContainer>
   </header>

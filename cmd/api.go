@@ -2,11 +2,14 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"log/slog"
+	"net"
+	"net/http"
 	"os"
-	"path/filepath"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -26,7 +29,7 @@ The API server provides endpoints for:
 - Managing projects and songs
 - Searching and listing content
 
-The server includes an embedded frontend by default. Use --frontend to override with external files.
+The server listens on 127.0.0.1 and includes an embedded frontend by default. Use --frontend to override with external files.
 
 Options:
 - Embedded frontend: zupfmanager api --port 8080
@@ -40,87 +43,82 @@ Access the API documentation at http://localhost:8080/swagger/index.html`,
 		port, _ := cmd.Flags().GetInt("port")
 		frontendPath, _ := cmd.Flags().GetString("frontend")
 
-		// Auto-detect frontend path if not provided
-		if frontendPath == "" {
-			// Check for frontend files in common locations
-			possiblePaths := []string{
-				"dist/frontend",
-				"frontend/dist",
-				"frontend",  // Development: direct source folder
-			}
-			for _, path := range possiblePaths {
-				if _, err := os.Stat(filepath.Join(path, "index.html")); err == nil {
-					frontendPath = path
-					slog.Info("Auto-detected frontend path", "path", frontendPath)
-					break
-				}
-			}
-		}
-
-		// Try to get embedded config filesystem
-		var embeddedConfigFS fs.FS
-		if configFS, err := api.GetDefaultConfigFS(); err == nil {
-			embeddedConfigFS = configFS
-		}
-
-		// Create services with embedded config support
-		services, err := core.NewServicesWithEmbedded(context.Background(), embeddedConfigFS)
+		listener, err := api.ListenLocal(port)
 		if err != nil {
 			return err
 		}
-		defer services.Close()
-
-		// Create API server with embedded frontend (fallback to external if provided)
-		server := api.NewServer(services, api.ServerOptions{
-			FrontendPath: frontendPath, // Used as fallback if embedded fails
-			UseEmbedded:  true,         // Try embedded frontend first
-			Version:      Version,
-			GitCommit:    GitCommit,
-		})
-
-		// Setup graceful shutdown
-		ctx, cancel := context.WithCancel(context.Background())
-		defer cancel()
-
-		// Get and log the current working directory
-		if wd, err := os.Getwd(); err == nil {
-			slog.Info("Current working directory", "path", wd)
-		} else {
-			slog.Warn("Could not get working directory", "error", err)
-		}
-
-		// Handle shutdown signals
-		sigChan := make(chan os.Signal, 1)
-		signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
-
-		// Start server in goroutine
-		go func() {
-			if err := server.Start(port); err != nil {
-				slog.Error("Server failed to start", "error", err)
-				cancel()
-			}
-		}()
-
-		// Wait for shutdown signal
-		select {
-		case <-sigChan:
-			slog.Info("Received shutdown signal")
-		case <-ctx.Done():
-			slog.Info("Context cancelled")
-		}
-
-		// Graceful shutdown
-		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer shutdownCancel()
-
-		if err := server.Stop(shutdownCtx); err != nil {
-			slog.Error("Server shutdown failed", "error", err)
-			return err
-		}
-
-		slog.Info("Server shutdown complete")
-		return nil
+		return runAPI(listener, frontendPath, nil)
 	},
+}
+
+func runAPI(listener net.Listener, frontendPath string, openBrowser func(string) error) error {
+	defer listener.Close()
+	// Auto-detect frontend path if not provided
+	if frontendPath == "" {
+		// Check for frontend files in common locations
+		possiblePaths := []string{
+			"dist/frontend",
+			"frontend/dist",
+			"frontend", // Development: direct source folder
+		}
+		for _, path := range possiblePaths {
+			if _, err := os.Stat(filepath.Join(path, "index.html")); err == nil {
+				frontendPath = path
+				slog.Info("Auto-detected frontend path", "path", frontendPath)
+				break
+			}
+		}
+	}
+
+	// Try to get embedded config filesystem
+	var embeddedConfigFS fs.FS
+	if configFS, err := api.GetDefaultConfigFS(); err == nil {
+		embeddedConfigFS = configFS
+	}
+
+	// Create services with embedded config support
+	services, err := core.NewServicesWithEmbedded(context.Background(), embeddedConfigFS)
+	if err != nil {
+		return err
+	}
+	defer services.Close()
+
+	// Create API server with embedded frontend (fallback to external if provided)
+	server := api.NewServer(services, api.ServerOptions{
+		FrontendPath: frontendPath, // Used as fallback if embedded fails
+		UseEmbedded:  true,         // Try embedded frontend first
+		Version:      Version,
+		GitCommit:    GitCommit,
+	})
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	if wd, err := os.Getwd(); err == nil {
+		slog.Info("Current working directory", "path", wd)
+	}
+	done := make(chan error, 1)
+	go func() { done <- server.Serve(listener) }()
+	if openBrowser != nil {
+		url := "http://" + listener.Addr().String() + "/"
+		if err := openBrowser(url); err != nil {
+			slog.Warn("Open this URL in your browser", "url", url, "error", err)
+		}
+	}
+	select {
+	case err := <-done:
+		return err
+	case <-server.ShutdownRequested():
+	case <-ctx.Done():
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := server.Stop(shutdownCtx); err != nil {
+		return err
+	}
+	if err := <-done; !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }
 
 func init() {

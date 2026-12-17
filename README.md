@@ -13,7 +13,7 @@ Zupfmanager is a specialized tool for managing and building music projects for z
 - **Sheet Music Generation**: Build projects to generate sheet music in PDF format
 - **Web Interface**: Modern Vue.js frontend with improved modal dialogs for configuration editing
 - **Command-line Interface (CLI)**: Full automation and scripting support
-- **Terminal User Interface (TUI)**: Interactive usage for quick operations
+- **Finder integration** opens a workspace on macOS and reuses an existing local server for that folder.
 
 ### Recent Improvements
 
@@ -23,7 +23,7 @@ Zupfmanager is a specialized tool for managing and building music projects for z
 - **Fixed Project Configuration Management**: Restored full functionality for loading, editing, and saving project configurations with proper default config loading and JSON persistence
 
 ## Installation
-# Installation - This section describes how to install the Zupfmanager.
+
 
 ### Prerequisites
 
@@ -88,8 +88,8 @@ zupfmanager song delete <song-id> --force               # Delete a song without 
 zupfmanager import <directory>                          # Import ABC files from a directory
                                                         # The last import path is automatically saved
 
-# Interactive Terminal UI
-zupfmanager ui                                          # Launch the terminal UI
+# Open the web interface on macOS
+zupfmanager finder                                      # Also available as zupfmanager ui
 ```
 
 ### Web Interface
@@ -117,23 +117,29 @@ The web interface provides a modern, user-friendly way to manage your music proj
 
 Access the web interface by starting the API server and opening http://localhost:8080 in your browser.
 
-### Terminal User Interface
+### Finder and the built-in handbook (macOS)
 
-The application includes an interactive Terminal UI that provides the same functionality in a more user-friendly way:
+Install the executable and the Quick Action from a checkout after running
+`make build`. The workflow expects the executable at `~/go/bin/zupfmanager`.
 
 ```bash
-# Launch the TUI
-zupfmanager ui
+mkdir -p "$HOME/go/bin" "$HOME/Library/Services"
+install -m 755 dist/zupfmanager "$HOME/go/bin/zupfmanager"
+ditto "macos/Zupfmanager starten.workflow" "$HOME/Library/Services/Zupfmanager starten.workflow"
 ```
 
-Navigate the interface using keyboard shortcuts:
-- Arrow keys or j/k: Navigate lists
-- Enter: Select/View item
-- q: Quit
-- Esc: Go back
-- a: Add item
-- e: Edit item
-- d: Delete item
+Right-click a **folder** in Finder and choose **Quick Actions → Zupfmanager starten**.
+Allow macOS to control Terminal if prompted. The folder becomes the working
+directory and contains the SQLite database `zupfmanager.db`. The command
+`zupfmanager finder [directory]` (alias `ui`) uses the first available
+loopback port starting at 18765. Reopening the same folder opens its existing
+server. Use `--no-browser` to skip launching a browser.
+
+The **Handbuch** tab at `/handbuch` includes a German tutorial, printing
+instructions and troubleshooting. Use **Server stoppen** to stop only the
+server for the displayed folder. Pending and running builds block this action.
+The regular `api` command still defaults to port 8080. Both commands bind to
+127.0.0.1. Restart any servers from older releases to apply this change.
 
 ### Building Projects
 
@@ -236,27 +242,10 @@ the print folders. No separate CLI installation or path setting is required.
 ### Building the Application
 
 ```bash
-# Build for current platform (outputs to bin/zupfmanager)
+# Build the embedded application for the current platform
 make build
-
-# Build for all supported platforms
-make release
-
-# Install to $GOPATH/bin
-make install
-```
-
-### Running the Application
-
-```bash
-# Run the CLI
-./bin/zupfmanager --help
-
-# Run the TUI
-./bin/zupfmanager ui
-
-# Run with debug logging
-DEBUG=1 ./bin/zupfmanager --log-level=debug
+./dist/zupfmanager --help
+./dist/zupfmanager api
 ```
 
 ### Testing
