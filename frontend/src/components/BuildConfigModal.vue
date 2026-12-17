@@ -137,8 +137,8 @@
           <UIcon name="i-lucide-triangle-alert" class="h-5 w-5 text-yellow-400 shrink-0" />
           <div class="ml-3">
             <p class="text-sm text-yellow-700">
-              Building a project may take several minutes depending on the number of songs and
-              complexity. You can monitor the progress after starting the build.
+              Use a separate output directory. Each build deletes its existing abc, pdf, log,
+              druckdateien and referenz subfolders. Keep your original ABC files elsewhere.
             </p>
           </div>
         </div>

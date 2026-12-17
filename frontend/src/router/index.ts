@@ -3,6 +3,12 @@ import DashboardView from '../views/DashboardView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition
+    if (to.name === 'handbuch' && to.hash && /^#[a-z-]+$/.test(to.hash))
+      return { el: to.hash, top: 175 }
+    if (to.name === 'handbuch' || from.name === 'handbuch') return { top: 0 }
+  },
   routes: [
     {
       path: '/',
@@ -35,9 +41,14 @@ const router = createRouter({
       component: () => import('../views/ImportView.vue'),
     },
     {
+      path: '/handbuch',
+      name: 'handbuch',
+      component: () => import('../views/HandbuchView.vue'),
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
-      redirect: '/'
+      redirect: '/',
     },
   ],
 })
