@@ -339,6 +339,7 @@ func (s *projectService) createHTMLToc(ctx context.Context, project *ent.Project
 
 	// Convert HTML to PDF using the HTML to PDF converter (if available)
 	converter := htmlpdf.NewChromeDPConverter()
+	defer converter.Close()
 
 	// Ensure we have an absolute path for the HTML file
 	absHTMLPath, err := filepath.Abs(htmlTocPath)
@@ -352,6 +353,10 @@ func (s *projectService) createHTMLToc(ctx context.Context, project *ent.Project
 	if err != nil {
 		slog.Error("Failed to get absolute path for PDF output", "error", err)
 		return fmt.Errorf("failed to get absolute path for PDF output: %w", err)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(absOutputPath), 0755); err != nil {
+		return fmt.Errorf("create TOC PDF directory: %w", err)
 	}
 
 	request := &htmlpdf.ConversionRequest{
@@ -391,7 +396,6 @@ func (s *projectService) generateHTMLTocContent(project *ent.Project, projectSon
 
 	// Generate table of contents entries
 	var tocEntries strings.Builder
-	tocEntries.WriteString(`<div class="toc-entries">`)
 	for id, song := range projectSongs {
 		songinfo := ""
 		if song.Edges.Song.Tocinfo != "" {
