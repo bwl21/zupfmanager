@@ -9,13 +9,17 @@ import (
 
 func (s *Server) ShutdownRequested() <-chan struct{} { return s.shutdown }
 
+// Use the socket peer, never a forwarded client address.
+func localUIRequest(r *http.Request) bool {
+	peer, _, _ := net.SplitHostPort(r.RemoteAddr)
+	host, _, _ := net.SplitHostPort(r.Host)
+	return net.ParseIP(peer).IsLoopback() && (host == "127.0.0.1" || host == "localhost") &&
+		r.Header.Get("Origin") == "http://"+r.Host
+}
+
 func (s *Server) requestShutdown(c *gin.Context) {
-	// Use the socket peer, never a forwarded client address. Even a tab
-	// left open on a port later reused by another folder must not stop it.
-	peer, _, _ := net.SplitHostPort(c.Request.RemoteAddr)
-	host, _, _ := net.SplitHostPort(c.Request.Host)
-	if !net.ParseIP(peer).IsLoopback() || (host != "127.0.0.1" && host != "localhost") ||
-		c.GetHeader("Origin") != "http://"+c.Request.Host ||
+	// A tab left open on a port later reused by another folder must not stop it.
+	if !localUIRequest(c.Request) ||
 		s.instanceID == "" || c.GetHeader("X-Zupfmanager-Instance") != s.instanceID {
 		c.AbortWithStatus(http.StatusForbidden)
 		return

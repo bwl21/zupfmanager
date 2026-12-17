@@ -7,13 +7,15 @@ import ULink from '@nuxt/ui/components/Link.vue'
 import UTooltip from '@nuxt/ui/components/Tooltip.vue'
 import { useQuery } from '@tanstack/vue-query'
 import { useRoute } from 'vue-router'
-import { ref } from 'vue'
+import { defineAsyncComponent, ref } from 'vue'
 import { useToast } from '@nuxt/ui/composables/useToast'
 
-import { useConfirm } from '../useConfirm'
+import UModal from '@nuxt/ui/components/Modal.vue'
 
+const ConnectedTabs = defineAsyncComponent(() => import('./ConnectedTabs.vue'))
 const emit = defineEmits<{ stopped: [folder: string] }>()
-const confirm = useConfirm()
+const tabs = ref<InstanceType<typeof ConnectedTabs>>()
+const confirmStop = ref(false)
 const stopping = ref(false)
 const route = useRoute()
 const toast = useToast()
@@ -41,11 +43,7 @@ const { data } = useQuery({
 async function stopServer() {
   const instance = data.value
   if (!instance?.instance_id || stopping.value) return
-  const ok = await confirm(
-    `Zupfmanager für diesen Arbeitsordner beenden?\n\n${instance.working_dir}\n\nAlle Tabs dieses Servers verlieren die Verbindung. Andere Arbeitsordner bleiben geöffnet.`,
-    'Server stoppen',
-  )
-  if (!ok) return
+  confirmStop.value = false
   stopping.value = true
   try {
     const response = await fetch('/api/shutdown', {
@@ -112,7 +110,7 @@ async function openInFileExplorer() {
           {{ link.label }}
         </UButton>
       </nav>
-      <div v-if="data" class="ml-auto flex items-center gap-2 min-w-0">
+      <div v-if="data" class="ml-auto flex items-center gap-0 sm:gap-1 min-w-0">
         <UTooltip v-if="data.working_dir" :text="data.working_dir">
           <UButton
             color="neutral"
@@ -122,7 +120,7 @@ async function openInFileExplorer() {
             :loading="isOpening"
             @click="openInFileExplorer"
           >
-            <span class="hidden sm:block truncate max-w-28 2xl:max-w-48 text-xs font-mono">{{
+            <span class="hidden lg:block truncate max-w-24 2xl:max-w-48 text-xs font-mono">{{
               data.working_dir.split('/').pop() || data.working_dir
             }}</span>
           </UButton>
@@ -130,6 +128,12 @@ async function openInFileExplorer() {
         <UBadge color="neutral" variant="subtle" size="sm" class="hidden sm:inline-flex"
           >{{ data.version }} {{ data.git_commit?.slice(0, 7) }}</UBadge
         >
+        <ConnectedTabs
+          v-if="data.instance_id"
+          ref="tabs"
+          :instance="data.instance_id"
+          @stopped="emit('stopped', data.working_dir)"
+        />
         <UTooltip v-if="data.instance_id" text="Server stoppen">
           <UButton
             aria-label="Server stoppen"
@@ -137,11 +141,32 @@ async function openInFileExplorer() {
             color="error"
             variant="ghost"
             :loading="stopping"
-            @click="stopServer"
+            @click="confirmStop = true"
           >
-            <span class="hidden md:inline">Server stoppen</span>
+            <span class="hidden lg:inline">Server stoppen</span>
           </UButton>
         </UTooltip>
+        <UModal
+          v-model:open="confirmStop"
+          title="Server stoppen"
+          description="Zupfmanager für diesen Arbeitsordner beenden?"
+        >
+          <template #body>
+            <p class="font-mono break-all text-sm">{{ data.working_dir }}</p>
+            <p role="status" class="mt-4 whitespace-pre-line break-words font-medium">
+              {{ tabs?.warning ?? 'Die Anzahl verbundener Tabs ist unbekannt.' }}
+            </p>
+            <p class="mt-2 text-sm text-muted">Andere Arbeitsordner bleiben geöffnet.</p>
+          </template>
+          <template #footer>
+            <div class="flex justify-end gap-2 w-full">
+              <UButton color="neutral" variant="outline" @click="confirmStop = false"
+                >Abbrechen</UButton
+              >
+              <UButton color="error" @click="stopServer">Server stoppen</UButton>
+            </div>
+          </template>
+        </UModal>
       </div>
     </UContainer>
   </header>

@@ -31,6 +31,7 @@ type Server struct {
 	server     *http.Server
 	instanceID string
 	shutdown   chan struct{}
+	tabs       tabRegistry
 
 	// Handlers
 	importHandler      *handlers.ImportHandler
@@ -110,6 +111,7 @@ func (s *Server) RegisterRoutes() {
 	// Version info (root level)
 	s.router.GET("/api/version", s.versionInfo)
 	s.router.POST("/api/shutdown", s.requestShutdown)
+	s.router.GET("/api/tabs", s.connectTab)
 
 	// API v1 routes
 	v1 := s.router.Group("/api/v1")
@@ -336,6 +338,7 @@ func (s *Server) Stop(ctx context.Context) error {
 	}
 	
 	slog.Info("Stopping API server")
+	s.tabs.stop()
 	return s.server.Shutdown(ctx)
 }
 

@@ -122,6 +122,13 @@ C D E F | G2 G2 | F E D2 | C4 |]</pre
           Browser.
         </p>
         <p>
+          <b>Verbundene Tabs</b> findest du oben am Personensymbol. Die Zahl zählt offene Tabs und
+          Fenster dieses Servers. Klicke darauf, um Browser, Ansicht und Sichtbarkeit zu sehen.
+          „Dieser Tab“ markiert dein Fenster. Über „Name für diesen Tab“ kannst du einen
+          Anzeigenamen vergeben. Der Name ist freiwillig und wird beim Neuladen oder Schließen
+          verworfen. Die Anzeige zählt Verbindungen und kann keine Personen identifizieren.
+        </p>
+        <p>
           <b>Zum Beenden</b> klicke oben auf das Ein/Aus-Symbol <b>Server stoppen</b>. Prüfe den
           Ordner im Dialog und bestätige. Alle Tabs dieses Ordners verlieren die Verbindung. Bei
           einem laufenden Build warte bis zum Abschluss. Ein geschlossener Tab allein lässt den

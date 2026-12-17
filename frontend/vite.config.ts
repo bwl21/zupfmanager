@@ -28,8 +28,9 @@ export default defineConfig({
     proxy: {
       // Proxy API requests to the Go backend
       '/api': {
-        target: 'http://localhost:8080',
-        changeOrigin: true,
+        target: 'http://127.0.0.1:8080',
+        ws: true,
+        changeOrigin: false,
         secure: false,
       },
       // Proxy Swagger UI
