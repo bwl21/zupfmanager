@@ -97,8 +97,8 @@ C D E F|]
 	if err := os.WriteFile(input, []byte(abc), 0644); err != nil {
 		t.Fatal(err)
 	}
-	project := &ent.Project{ShortName: "TS", Config: map[string]any{
-		"extract":        map[string]any{"0": map[string]any{"filenamepart": "#{PREFIX}-#{the_index}"}},
+	project := &ent.Project{ShortName: "TS", Title: "Demo", Config: map[string]any{
+		"extract":        map[string]any{"0": map[string]any{"filenamepart": "#{PREFIX}-#{PROJECT_SHORT_NAME}-#{PROJECT_TITLE}-#{the_index}"}},
 		"folderPatterns": map[string]any{"*.pdf": "rest", "*_a3.pdf": "large"},
 	}}
 	song := &ent.ProjectSong{}
@@ -111,7 +111,7 @@ C D E F|]
 	if err := s.createToc(context.Background(), project, []*ent.ProjectSong{song}, req); err != nil {
 		t.Fatal(err)
 	}
-	for _, file := range []string{"pdf/other_TS-01_a3.svg", "druckdateien/large/01_other_TS-01_a3.pdf", "referenz/Test/other_TS-01_a3.pdf", "pdf/00_inhaltsverzeichnis_alle Stimmen_a3.pdf"} {
+	for _, file := range []string{"pdf/other_TS-TS-Demo-01_a3.svg", "druckdateien/large/01_other_TS-TS-Demo-01_a3.pdf", "referenz/Test/other_TS-TS-Demo-01_a3.pdf", "pdf/00_inhaltsverzeichnis_alle Stimmen_a3.pdf"} {
 		data, err := os.ReadFile(filepath.Join(dir, file))
 		if err != nil || len(data) == 0 || strings.HasSuffix(file, ".pdf") && !strings.HasPrefix(string(data), "%PDF-") {
 			t.Errorf("invalid %s: %v", file, err)

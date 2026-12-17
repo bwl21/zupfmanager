@@ -175,6 +175,7 @@
 </template>
 
 <script setup lang="ts">
+import { useToast } from '@nuxt/ui/composables/useToast'
 import UIcon from '@nuxt/ui/components/Icon.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
 import ULink from '@nuxt/ui/components/Link.vue'
@@ -189,6 +190,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import { projectApi } from '@/services/api'
 import type { ProjectResponse, CreateProjectRequest, UpdateProjectRequest } from '@/types/api'
 
+const toast = useToast()
 const confirmAction = useConfirm()
 
 const queryClient = useQueryClient()
@@ -243,7 +245,10 @@ const { mutate: updateProject, isPending: isUpdating } = useMutation({
 // Delete project mutation
 const { mutate: deleteProjectMutation } = useMutation({
   mutationFn: (id: number) => projectApi.delete(id),
+  onError: () => toast.add({ title: 'Could not delete project', color: 'error' }),
   onSuccess: () => {
+    toast.add({ title: 'Project deleted', color: 'success' })
+    queryClient.invalidateQueries({ queryKey: ['songs'] })
     queryClient.invalidateQueries({ queryKey: ['projects'] })
   },
 })

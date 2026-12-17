@@ -14,3 +14,8 @@ export const buildPriorityOptions = priorities([
   'Medium priority and above',
   'All songs',
 ])
+
+export function genreOptions(songs: Array<{ genre?: string } | undefined>) {
+  const genres = songs.map((song) => song?.genre).filter((value): value is string => !!value)
+  return [...new Set(['altchr', 'neuchr', 'saek', 'klass', ...genres])].sort()
+}

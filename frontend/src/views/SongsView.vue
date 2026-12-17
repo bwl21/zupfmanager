@@ -45,77 +45,105 @@
         <h2 class="text-lg font-medium text-highlighted">
           {{ searchQuery ? 'Search Results' : 'All Songs' }}
           <span class="text-sm font-normal text-muted ml-2">
-            ({{ displayedSongs?.count || 0 }} songs)
+            ({{ visibleSongs.length }} of {{ displayedSongs?.count || 0 }} songs)
           </span>
         </h2>
       </div>
 
-      <!-- Songs Grid -->
-      <div v-if="displayedSongs?.songs.length" class="p-6">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div
-            v-for="song in displayedSongs.songs"
-            :key="song.id"
-            class="border border-default rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer"
-            @click="$router.push(`/songs/${song.id}`)"
+      <div v-if="displayedSongs?.songs.length">
+        <div class="px-6 py-3">
+          <label class="text-sm"
+            >Genre
+            <select
+              class="ml-2 border border-default bg-default rounded-md p-1"
+              v-model="genreFilter"
+            >
+              <option value="">All genres</option>
+              <option v-for="genre in genres" :key="genre">{{ genre }}</option>
+            </select></label
           >
-            <div class="flex items-start justify-between mb-2">
-              <h3 class="font-semibold text-highlighted truncate">
-                <ULink :to="`/songs/${song.id}`" @click.stop class="text-highlighted">{{
-                  song.title
-                }}</ULink>
-              </h3>
-              <UIcon
-                name="i-lucide-music-2"
-                class="w-5 h-5 text-gray-400 flex-shrink-0 ml-2 shrink-0"
-              />
-            </div>
-            <p class="text-sm text-toned mb-1 break-all">{{ song.filename }}</p>
+        </div>
+        <datalist id="song-genres">
+          <option v-for="genre in genres" :key="genre" :value="genre" />
+        </datalist>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-muted">
+              <tr>
+                <th
+                  v-for="column in columns"
+                  :key="column"
+                  :aria-sort="
+                    sortBy !== column ? 'none' : direction === 1 ? 'ascending' : 'descending'
+                  "
+                  class="p-3"
+                >
+                  <UButton
+                    size="sm"
+                    color="neutral"
+                    variant="ghost"
+                    class="capitalize"
+                    :trailing-icon="
+                      sortBy !== column
+                        ? 'i-lucide-arrow-up-down'
+                        : direction === 1
+                          ? 'i-lucide-arrow-up'
+                          : 'i-lucide-arrow-down'
+                    "
+                    @click="sort(column)"
+                    >{{ column }}</UButton
+                  >
+                </th>
 
-            <!-- Project Badges -->
-            <div v-if="song.projects && song.projects.length > 0" class="flex flex-wrap gap-1 mb-2">
-              <UButton
-                variant="soft"
-                size="xs"
-                v-for="project in song.projects"
-                :key="project.id"
-                @click.stop="$router.push(`/projects/${project.id}`)"
-                :title="`Go to project: ${project.title}`"
-              >
-                {{ project.short_name }}
-              </UButton>
-            </div>
-
-            <div class="flex flex-wrap gap-2 items-center justify-between text-xs text-muted">
-              <span v-if="song.genre" class="bg-gray-100 px-2 py-1 rounded">{{ song.genre }}</span>
-              <span v-else class="bg-gray-100 px-2 py-1 rounded">No genre</span>
-              <span>ID: {{ song.id }}</span>
-            </div>
-            <div v-if="song.copyright || song.tocinfo" class="mt-2 text-xs text-muted">
-              <p v-if="song.copyright" class="truncate">© {{ song.copyright }}</p>
-              <p v-if="song.tocinfo" class="truncate">{{ song.tocinfo }}</p>
-            </div>
-
-            <!-- Action Buttons -->
-            <div class="mt-3 flex justify-end gap-2">
-              <UButton
-                icon="i-lucide-trash-2"
-                color="error"
-                variant="subtle"
-                @click.stop="deleteSong(song)"
-                :disabled="(song.projects && song.projects.length > 0) || isDeleting"
-                :title="
-                  song.projects && song.projects.length > 0
-                    ? 'Cannot delete: song is used in projects'
-                    : 'Delete song'
-                "
-                >Delete</UButton
-              >
-            </div>
-          </div>
+                <th class="p-3">Projects</th>
+                <th class="p-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-default">
+              <tr v-for="song in visibleSongs" :key="song.id" class="hover:bg-muted">
+                <td class="p-4 min-w-48">
+                  <ULink :to="'/songs/' + song.id" class="text-highlighted font-semibold">{{
+                    song.title
+                  }}</ULink>
+                  <p v-if="song.tocinfo" class="text-muted text-xs">{{ song.tocinfo }}</p>
+                  <p v-if="song.copyright" class="text-muted text-xs">© {{ song.copyright }}</p>
+                </td>
+                <td class="p-4 text-muted break-all min-w-32">{{ song.filename }}</td>
+                <td class="p-4"><GenreEditor :song="song" /></td>
+                <td class="p-4">
+                  <UButton
+                    v-for="project in song.projects"
+                    :key="project.id"
+                    variant="soft"
+                    size="xs"
+                    class="mr-1"
+                    :title="project.title"
+                    :to="'/projects/' + project.id"
+                    >{{ project.short_name }}</UButton
+                  >
+                </td>
+                <td class="p-4 text-right">
+                  <UButton
+                    icon="i-lucide-trash-2"
+                    color="error"
+                    variant="subtle"
+                    size="sm"
+                    @click="deleteSong(song)"
+                    :disabled="!!song.projects?.length || isDeleting"
+                    :title="
+                      song.projects?.length
+                        ? 'Cannot delete: song is used in projects'
+                        : 'Delete song'
+                    "
+                    >Delete</UButton
+                  >
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="p-4 text-muted" v-if="!visibleSongs.length">No songs match these filters.</p>
         </div>
       </div>
-
       <!-- Empty State -->
       <div v-else-if="!isLoading && !isSearching" class="text-center py-12">
         <UIcon name="i-lucide-music-2" class="mx-auto h-12 w-12 text-gray-400 block shrink-0" />
@@ -159,6 +187,8 @@
 </template>
 
 <script setup lang="ts">
+import GenreEditor from '@/components/GenreEditor.vue'
+import { genreOptions } from '@/components/songOptions'
 import UIcon from '@nuxt/ui/components/Icon.vue'
 import ULink from '@nuxt/ui/components/Link.vue'
 import { useToast } from '@nuxt/ui/composables/useToast'
@@ -193,7 +223,7 @@ const {
   error,
 } = useQuery({
   queryKey: ['songs'],
-  queryFn: songApi.list,
+  queryFn: () => songApi.list(),
 })
 
 // Search songs
@@ -212,6 +242,18 @@ const displayedSongs = computed(() => {
   return searchQuery.value ? searchResults.value : allSongs.value
 })
 
+const columns = ['title', 'filename', 'genre'] as const
+const genreFilter = ref('')
+const genres = computed(() => genreOptions(allSongs.value?.songs || []))
+const visibleSongs = computed(() =>
+  (displayedSongs.value?.songs || [])
+    .filter((song) => !genreFilter.value || song.genre === genreFilter.value)
+    .sort(
+      (a, b) =>
+        direction.value *
+        (a[sortBy.value] || '').localeCompare(b[sortBy.value] || '', 'de', { sensitivity: 'base' }),
+    ),
+)
 const fields = ['title', 'filename', 'genre'] as const
 
 function clearSearch() {
@@ -221,13 +263,10 @@ function clearSearch() {
 // Delete song mutation
 const { mutate: deleteSongMutation, isPending: isDeleting } = useMutation({
   mutationFn: songApi.delete,
-  onSuccess: (_, songId) => {
+  onSuccess: () => {
     // Invalidate all songs-related queries to refresh the list
     queryClient.invalidateQueries({ queryKey: ['songs'] })
-    queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] === 'songs' })
-
-    // Show success message
-    console.log(`Song ${songId} deleted successfully`)
+    toast.add({ title: 'Song deleted', color: 'success' })
   },
   onError: (error: any) => {
     let errorMessage = 'Failed to delete song'
@@ -265,5 +304,11 @@ async function deleteSong(song: SongResponse) {
   if (confirmed) {
     deleteSongMutation(song.id)
   }
+}
+const sortBy = ref<(typeof columns)[number]>('title')
+const direction = ref(1)
+function sort(column: typeof sortBy.value) {
+  direction.value = sortBy.value === column ? -direction.value : 1
+  sortBy.value = column
 }
 </script>

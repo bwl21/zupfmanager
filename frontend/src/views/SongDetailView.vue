@@ -1,12 +1,6 @@
 <template>
   <div class="space-y-6">
-    <!-- Back Button -->
-    <div>
-      <UButton icon="i-lucide-arrow-left" color="neutral" variant="ghost" @click="$router.back()"
-        >Back to Songs</UButton
-      >
-    </div>
-
+    <BreadcrumbNav section="Songs" :title="data?.title" />
     <!-- Song Details -->
     <UCard v-if="data" :ui="{ body: 'p-0 sm:p-0' }">
       <div class="px-6 py-4 border-b border-default">
@@ -145,6 +139,7 @@
 </template>
 
 <script setup lang="ts">
+import BreadcrumbNav from '@/components/Layout/BreadcrumbNav.vue'
 import UBadge from '@nuxt/ui/components/Badge.vue'
 import UIcon from '@nuxt/ui/components/Icon.vue'
 import UButton from '@nuxt/ui/components/Button.vue'

@@ -87,7 +87,8 @@ func TestCreateHTMLToc(t *testing.T) {
 
 	for _, expected := range []string{
 		`<title>Inhaltsverzeichnis - Notensammlung</title>`,
-		`<h1>TEST - Notensammlung</h1>`,
+		`<h1>Notensammlung</h1>`,
+		`<h2>TEST</h2>`,
 		`<div class="toc-entries">`,
 	} {
 		if strings.Count(htmlContent, expected) != 1 {

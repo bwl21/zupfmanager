@@ -139,7 +139,10 @@
                     </div>
 
                     <!-- Error Message -->
-                    <div v-if="build.error" class="max-h-48 overflow-auto wrap-anywhere mt-2 p-2 bg-red-50 rounded text-xs text-red-700">
+                    <div
+                      v-if="build.error"
+                      class="max-h-48 overflow-auto wrap-anywhere mt-2 p-2 bg-red-50 rounded text-xs text-red-700"
+                    >
                       {{ build.error }}
                     </div>
                   </div>
@@ -202,6 +205,7 @@
 </template>
 
 <script setup lang="ts">
+import { useToast } from '@nuxt/ui/composables/useToast'
 import UBadge from '@nuxt/ui/components/Badge.vue'
 import UIcon from '@nuxt/ui/components/Icon.vue'
 import UProgress from '@nuxt/ui/components/Progress.vue'
@@ -213,6 +217,7 @@ import type { BuildResultResponse, BuildStatusResponse } from '@/types/api'
 import BuildConfigModal from './BuildConfigModal.vue'
 import BuildStatusModal from './BuildStatusModal.vue'
 
+const toast = useToast()
 const confirmAction = useConfirm()
 
 interface Props {
@@ -293,9 +298,11 @@ const clearBuildHistory = async () => {
   try {
     await projectBuildApi.clearHistory(props.projectId)
     builds.value = []
+    toast.add({ title: 'Build history cleared', color: 'success' })
     buildsError.value = null
   } catch (err) {
     buildsError.value = err instanceof Error ? err.message : 'Failed to clear build history'
+    toast.add({ title: buildsError.value, color: 'error' })
   } finally {
     isClearingHistory.value = false
   }

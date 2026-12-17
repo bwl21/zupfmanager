@@ -15,7 +15,15 @@
         </p>
       </div>
 
-      <!-- Configuration Form -->
+      <fieldset class="mt-4 grid sm:grid-cols-2 gap-3 text-sm">
+        <legend class="font-medium mb-2">Song metadata · all projects</legend>
+        <label>Genre<UInput v-model="metadata.genre" class="w-full" list="song-genres" /></label>
+        <label>Copyright<UInput v-model="metadata.copyright" class="w-full" /></label>
+        <label class="sm:col-span-2"
+          >Table of contents info<UInput v-model="metadata.tocinfo" class="w-full"
+        /></label>
+      </fieldset>
+
       <div class="mt-6 space-y-4">
         <!-- Difficulty -->
         <div>
@@ -66,14 +74,16 @@
 </template>
 
 <script setup lang="ts">
+import UInput from '@nuxt/ui/components/Input.vue'
+import { useQueryClient } from '@tanstack/vue-query'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UModal from '@nuxt/ui/components/Modal.vue'
 import USelect from '@nuxt/ui/components/Select.vue'
 import UTextarea from '@nuxt/ui/components/Textarea.vue'
 import { priorityOptions, difficultyOptions } from '@/components/songOptions'
-import { ref, onMounted } from 'vue'
-import { projectSongApi } from '@/services/api'
+import { ref } from 'vue'
+import { projectSongApi, songApi } from '@/services/api'
 import type { ProjectSongResponse, UpdateProjectSongRequest } from '@/types/api'
 
 const toast = useToast()
@@ -89,6 +99,12 @@ const emit = defineEmits<{
 }>()
 
 // State
+const client = useQueryClient()
+const metadata = ref({
+  genre: props.projectSong.song?.genre || '',
+  copyright: props.projectSong.song?.copyright || '',
+  tocinfo: props.projectSong.song?.tocinfo || '',
+})
 const isUpdating = ref(false)
 const formData = ref<UpdateProjectSongRequest>({
   difficulty: props.projectSong.difficulty,
@@ -105,6 +121,16 @@ const updateProjectSong = async () => {
       priority: formData.value.priority,
       comment: formData.value.comment || undefined,
     })
+    const changes = Object.fromEntries(
+      (Object.keys(metadata.value) as Array<keyof typeof metadata.value>)
+        .filter((k) => metadata.value[k] !== (props.projectSong.song?.[k] || ''))
+        .map((k) => [k, metadata.value[k]]),
+    )
+    if (Object.keys(changes).length) {
+      await songApi.update(props.projectSong.song_id, changes)
+      client.invalidateQueries({ queryKey: ['songs'] })
+    }
+    toast.add({ title: 'Song updated', color: 'success' })
     emit('songUpdated')
   } catch (err) {
     toast.add({ title: 'Failed to update song settings', color: 'error' })

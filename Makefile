@@ -1,9 +1,53 @@
 # Makefile
 BINARY_NAME := zupfmanager
-VERSION := $(shell git describe --tags --always --dirty)
+GIT_VERSION := $(shell git describe --tags --always --dirty)
+VERSION := $(GIT_VERSION) $(shell date '+%Y-%m-%d %H:%M:%S')
 COMMIT := $(shell git rev-parse HEAD)
 MODULE := $(shell grep "^module " go.mod | awk '{print $$2}')
-GO_LDFLAGS := -X $(MODULE)/cmd.Version=$(VERSION) -X $(MODULE)/cmd.GitCommit=$(COMMIT)
+GO_LDFLAGS := -X '$(MODULE)/cmd.Version=$(VERSION)' -X '$(MODULE)/cmd.GitCommit=$(COMMIT)'
+
+# Help target
+help:
+	@echo "$(BINARY_NAME) - Makefile targets:"
+	@echo ""
+	@echo "Building:"
+	@echo "  make all                  - Build $(BINARY_NAME) with embedded frontend (default)"
+	@echo "  make build                - Same as 'all'"
+	@echo "  make build-embedded       - Build with embedded frontend"
+	@echo "  make build-external       - Build with external frontend files"
+	@echo "  make build-backend        - Build backend only (no frontend)"
+	@echo "  make build-linux          - Build for Linux (amd64)"
+	@echo "  make build-macos-amd64    - Build for macOS Intel"
+	@echo "  make build-macos-arm64    - Build for macOS Apple Silicon"
+	@echo "  make build-macos          - Build for both macOS architectures"
+	@echo "  make build-windows        - Build for Windows"
+	@echo "  make build-all            - Build for macOS and Windows"
+	@echo ""
+	@echo "Frontend:"
+	@echo "  make frontend             - Build frontend"
+	@echo "  make frontend-deps        - Install frontend dependencies"
+	@echo "  make frontend-copy        - Copy frontend to dist/"
+	@echo "  make frontend-embed       - Prepare frontend for embedding"
+	@echo ""
+	@echo "Packaging:"
+	@echo "  make package-linux        - Package Linux build"
+	@echo "  make package-macos-amd64  - Package macOS Intel build"
+	@echo "  make package-macos-arm64  - Package macOS Apple Silicon build"
+	@echo "  make package-windows      - Package Windows build"
+	@echo "  make package-all          - Package all platforms"
+	@echo ""
+	@echo "Testing:"
+	@echo "  make test                 - Run all tests"
+	@echo "  make test-coverage        - Run tests with coverage report"
+	@echo "  make test-integration     - Run integration tests"
+	@echo "  make test-race            - Run tests with race detection"
+	@echo "  make test-bench           - Run benchmarks"
+	@echo ""
+	@echo "Development:"
+	@echo "  make dev                  - Start development server"
+	@echo "  make completion           - Build shell completions"
+	@echo "  make clean                - Clean build artifacts"
+	@echo "  make help                 - Show this help message"
 
 # Standardziel
 all: build-embedded
@@ -170,7 +214,7 @@ test-bench:
 	@go test -v -bench=. ./...
 
 # Phony targets
-.PHONY: all build build-external build-backend frontend frontend-deps frontend-copy frontend-embed build-embedded build-linux build-macos-amd64 build-macos-arm64 build-macos build-windows build-all package-linux package-macos-amd64 package-macos-arm64 package-windows package-all clean dev completion test test-coverage test-integration test-race test-bench
+.PHONY: all build build-external build-backend frontend frontend-deps frontend-copy frontend-embed build-embedded build-linux build-macos-amd64 build-macos-arm64 build-macos build-windows build-all package-linux package-macos-amd64 package-macos-arm64 package-windows package-all clean dev completion test test-coverage test-integration test-race test-bench help
 
 # Prepare frontend for embedding
 frontend-embed: frontend

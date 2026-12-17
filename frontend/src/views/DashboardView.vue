@@ -130,7 +130,7 @@ const {
   error: projectsError,
 } = useQuery({
   queryKey: ['projects'],
-  queryFn: projectApi.list,
+  queryFn: () => projectApi.list(),
 })
 
 const {
@@ -139,7 +139,7 @@ const {
   error: songsError,
 } = useQuery({
   queryKey: ['songs'],
-  queryFn: songApi.list,
+  queryFn: () => songApi.list(),
 })
 
 const {
@@ -148,7 +148,7 @@ const {
   error: healthError,
 } = useQuery({
   queryKey: ['health'],
-  queryFn: healthApi.check,
+  queryFn: () => healthApi.check(),
   refetchInterval: 30000, // Refetch every 30 seconds
 })
 

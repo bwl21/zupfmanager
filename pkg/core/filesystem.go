@@ -41,5 +41,5 @@ T:Inhaltsverzeichnis
 M:4/4
 L:1/4
 K:C
-W:{{TOC}}
+W:#{TOC_ENTRIES}
 `

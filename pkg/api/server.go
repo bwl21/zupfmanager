@@ -94,18 +94,14 @@ func (s *Server) Router() *gin.Engine {
 
 // RegisterRoutes registers all API routes
 func (s *Server) RegisterRoutes() {
-	// API routes
-	api := s.router.Group("/api")
-	{
-		// Health check
-		api.GET("/health", s.healthCheck)
+	// Health check (root level, not in /api group)
+	s.router.GET("/api/health", s.healthCheck)
 
-		// Open directory in file explorer
-		api.POST("/open-directory", s.openDirectory)
+	// Open directory in file explorer (root level)
+	s.router.POST("/api/open-directory", s.openDirectory)
 
-		// Version info
-		api.GET("/version", s.versionInfo)
-	} // Close the api group
+	// Version info (root level)
+	s.router.GET("/api/version", s.versionInfo)
 
 	// API v1 routes
 	v1 := s.router.Group("/api/v1")
@@ -153,6 +149,7 @@ func (s *Server) RegisterRoutes() {
 		{
 			songs.GET("", s.songHandler.ListSongs)
 			songs.GET("/:id", s.songHandler.GetSong)
+			songs.PUT("/:id", s.songHandler.UpdateSong)
 			songs.GET("/search", s.songHandler.SearchSongs)
 			songs.DELETE("/:id", s.songHandler.DeleteSong)
 			
@@ -298,6 +295,8 @@ func (s *Server) serveSPA(c *gin.Context) {
 	c.Header("Cache-Control", "no-cache, no-store, must-revalidate") // Don't cache HTML
 	c.Header("Pragma", "no-cache")
 	c.Header("Expires", "0")
+	
+	// Actually serve the file!
 	c.File(indexPath)
 }
 

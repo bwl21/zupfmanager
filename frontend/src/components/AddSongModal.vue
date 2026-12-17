@@ -214,6 +214,7 @@ const addSongToProject = async () => {
       priority: songConfig.value.priority,
       comment: songConfig.value.comment || undefined,
     })
+    toast.add({ title: 'Song added to project', color: 'success' })
     emit('songAdded')
   } catch (err) {
     toast.add({ title: 'Failed to add song to project', color: 'error' })

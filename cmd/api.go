@@ -46,10 +46,12 @@ Access the API documentation at http://localhost:8080/swagger/index.html`,
 			possiblePaths := []string{
 				"dist/frontend",
 				"frontend/dist",
+				"frontend",  // Development: direct source folder
 			}
 			for _, path := range possiblePaths {
 				if _, err := os.Stat(filepath.Join(path, "index.html")); err == nil {
 					frontendPath = path
+					slog.Info("Auto-detected frontend path", "path", frontendPath)
 					break
 				}
 			}

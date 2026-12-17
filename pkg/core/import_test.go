@@ -30,15 +30,14 @@ func setupImportTest(t *testing.T) (*Services, func()) {
 }
 
 func TestImportService_LastImportPath(t *testing.T) {
-	services, err := NewServices()
-	require.NoError(t, err)
-	defer services.Close()
+	services, cleanup := setupImportTest(t)
+	defer cleanup()
 
 	ctx := context.Background()
 	testPath := "/test/import/path"
 
 	// Test setting and getting last import path
-	err = services.Settings.Set(ctx, "last_import_path", testPath)
+	err := services.Settings.Set(ctx, "last_import_path", testPath)
 	require.NoError(t, err)
 
 	retrievedPath, err := services.Import.GetLastImportPath(ctx)
@@ -47,9 +46,8 @@ func TestImportService_LastImportPath(t *testing.T) {
 }
 
 func TestImportService_DirectoryImportSavesPath(t *testing.T) {
-	services, err := NewServices()
-	require.NoError(t, err)
-	defer services.Close()
+	services, cleanup := setupImportTest(t)
+	defer cleanup()
 
 	ctx := context.Background()
 	
@@ -63,7 +61,7 @@ M:4/4
 K:C
 C D E F | G A B c |]`
 	
-	err = os.WriteFile(testFile, []byte(abcContent), 0644)
+	err := os.WriteFile(testFile, []byte(abcContent), 0644)
 	require.NoError(t, err)
 
 	// Import the directory

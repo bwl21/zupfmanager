@@ -104,48 +104,26 @@
         <h2 class="text-lg font-medium text-highlighted">Import Results</h2>
       </div>
       <div class="p-6">
-        <!-- Summary -->
-        <div class="mb-6">
-          <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
-            <div class="text-center">
-              <div class="text-2xl font-bold text-highlighted break-all">
-                {{ lastImportResult.summary.total }}
-              </div>
-              <div class="text-sm text-muted">Total</div>
-            </div>
-            <div class="text-center">
-              <div class="text-2xl font-bold text-green-600">
-                {{ lastImportResult.summary.created }}
-              </div>
-              <div class="text-sm text-muted">Created</div>
-            </div>
-            <div class="text-center">
-              <div class="text-2xl font-bold text-blue-600">
-                {{ lastImportResult.summary.updated }}
-              </div>
-              <div class="text-sm text-muted">Updated</div>
-            </div>
-            <div class="text-center">
-              <div class="text-2xl font-bold text-toned">
-                {{ lastImportResult.summary.unchanged }}
-              </div>
-              <div class="text-sm text-muted">Unchanged</div>
-            </div>
-            <div class="text-center">
-              <div class="text-2xl font-bold text-red-600">
-                {{ lastImportResult.summary.errors }}
-              </div>
-              <div class="text-sm text-muted">Errors</div>
-            </div>
-          </div>
+        <div class="mb-5 flex flex-wrap gap-2">
+          <UButton
+            v-for="key in filters"
+            :key="key"
+            class="capitalize"
+            :aria-pressed="filter === key"
+            :variant="filter === key ? 'solid' : 'soft'"
+            :color="key === 'errors' ? 'error' : key === 'missing' ? 'warning' : 'primary'"
+            @click="filter = filter === key ? 'total' : key"
+            >{{ key }} ({{ lastImportResult.summary[key] || 0 }})</UButton
+          >
         </div>
-
         <!-- Detailed Results -->
         <div v-if="lastImportResult.results.length > 0">
-          <h3 class="text-sm font-medium text-highlighted mb-3">Detailed Results</h3>
+          <h3 class="text-sm font-medium text-highlighted mb-3">
+            Detailed Results ({{ results.length }})
+          </h3>
           <div class="space-y-2 max-h-64 overflow-y-auto">
             <div
-              v-for="result in lastImportResult.results"
+              v-for="result in results"
               :key="result.filename"
               class="flex flex-wrap gap-2 items-center justify-between p-3 border border-default rounded-lg"
             >
@@ -166,10 +144,20 @@
                             : 'bg-red-100 text-red-800',
                     ]"
                   >
-                    {{ result.action }}
+                    {{ result.error ? 'error' : result.action }}
                   </span>
                 </div>
-                <div class="text-sm text-muted">{{ result.filename }}</div>
+                <div class="text-sm text-muted break-all">{{ result.filename }}</div>
+                <UButton
+                  v-for="project in result.projects"
+                  :key="project.id"
+                  :to="'/projects/' + project.id"
+                  :title="project.title"
+                  size="xs"
+                  variant="soft"
+                  class="mt-1 mr-1"
+                  >{{ project.short_name }}</UButton
+                >
                 <div
                   v-if="result.changes && result.changes.length > 0"
                   class="text-xs text-gray-400"
@@ -238,7 +226,7 @@ import UIcon from '@nuxt/ui/components/Icon.vue'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 
 import { importApi } from '@/services/api'
@@ -279,12 +267,22 @@ onMounted(async () => {
 
 // Results state
 const lastImportResult = ref<ImportResponse | null>(null)
+const filters = ['total', 'created', 'updated', 'unchanged', 'missing', 'errors'] as const
+const filter = ref<(typeof filters)[number]>('total')
+const results = computed(() =>
+  (lastImportResult.value?.results || []).filter(
+    (r) =>
+      filter.value === 'total' ||
+      (filter.value === 'errors' ? !!r.error : !r.error && r.action === filter.value),
+  ),
+)
 const importError = ref<any>(null)
 
 // Single file import mutation
 const { mutate: importFileMutation, isPending: isImportingSingle } = useMutation({
   mutationFn: importApi.file,
   onSuccess: (data) => {
+    filter.value = 'total'
     lastImportResult.value = data
     importError.value = null
     singleFileForm.file_path = ''
@@ -302,6 +300,7 @@ const { mutate: importFileMutation, isPending: isImportingSingle } = useMutation
 const { mutate: importDirectoryMutation, isPending: isImportingDirectory } = useMutation({
   mutationFn: importApi.directory,
   onSuccess: async (data) => {
+    filter.value = 'total'
     lastImportResult.value = data
     importError.value = null
     // Invalidate all songs-related queries to refresh the list

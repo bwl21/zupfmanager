@@ -229,7 +229,8 @@ func (s *projectService) createToc(ctx context.Context, project *ent.Project, pr
 			slog.Warn("using default template file", "path", defaultTemplateFile)
 		}
 	}
-	toctemplate, err := renderTocABC(string(toctemplateBytes), projectSongs)
+	template := strings.NewReplacer("#{PROJECT_SHORT_NAME}", project.ShortName, "#{PROJECT_TITLE}", project.Title).Replace(string(toctemplateBytes))
+	toctemplate, err := renderTocABC(template, projectSongs)
 	if err != nil {
 		return err
 	}
@@ -347,11 +348,37 @@ func (s *projectService) generateHTMLTocContent(project *ent.Project, projectSon
 	}
 
 	// Replace placeholders in template
-	htmlContent := strings.Replace(templateContent, "{{TOC_ENTRIES}}", tocEntries.String(), 1)
-	htmlContent = strings.ReplaceAll(htmlContent, "{{PROJECT_TITLE}}", project.Title)
-	htmlContent = strings.ReplaceAll(htmlContent, "{{PROJECT_SHORT_NAME}}", project.ShortName)
+	slog.Debug("Replacing placeholders in TOC template",
+		"project_title", project.Title,
+		"project_short_name", project.ShortName,
+		"has_toc_entries", strings.Contains(templateContent, "#{TOC_ENTRIES}"),
+	)
+
+	templateContent = strings.NewReplacer("{{TOC_ENTRIES}}", "#{TOC_ENTRIES}", "{{PROJECT_TITLE}}", "#{PROJECT_TITLE}", "{{PROJECT_SHORT_NAME}}", "#{PROJECT_SHORT_NAME}").Replace(templateContent)
+	htmlContent := strings.Replace(templateContent, "#{TOC_ENTRIES}", tocEntries.String(), 1)
+	htmlContent = strings.ReplaceAll(htmlContent, "#{PROJECT_TITLE}", project.Title)
+	htmlContent = strings.ReplaceAll(htmlContent, "#{PROJECT_SHORT_NAME}", project.ShortName)
+
+	// Debug log the final HTML content (first 200 chars to avoid huge logs)
+	slog.Debug("After placeholder replacement",
+		"html_start", safeSubstring(htmlContent, 0, 200),
+	)
 
 	return htmlContent
+}
+
+// safeSubstring returns a substring of s from start to end, handling out of bounds cases
+func safeSubstring(s string, start, end int) string {
+	if start < 0 {
+		start = 0
+	}
+	if end > len(s) {
+		end = len(s)
+	}
+	if start >= end {
+		return ""
+	}
+	return s[start:end]
 }
 
 // getHTMLTocTemplate returns the HTML template for table of contents
@@ -383,7 +410,7 @@ func (s *projectService) getBuiltInHTMLTocTemplate() string {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inhaltsverzeichnis - {{PROJECT_TITLE}}</title>
+    <title>Inhaltsverzeichnis - #{PROJECT_TITLE}</title>
     <style>
         @page {
             size: A4;
@@ -477,11 +504,12 @@ func (s *projectService) getBuiltInHTMLTocTemplate() string {
 </head>
 <body>
     <div class="header">
-        <h1>{{PROJECT_SHORT_NAME}} - {{PROJECT_TITLE}}</h1>
+        <h1>#{PROJECT_TITLE}</h1>
+        <h2>#{PROJECT_SHORT_NAME}</h2>
     </div>
     
     <div class="toc-entries">
-{{TOC_ENTRIES}}
+#{TOC_ENTRIES}
     </div>
 </body>
 </html>`
@@ -508,9 +536,18 @@ func (s *projectService) buildSong(ctx context.Context, req BuildProjectRequest,
 	if err != nil {
 		return fmt.Errorf("failed to marshal project config: %w", err)
 	}
-	fc := bytes.ReplaceAll(projectConfigBytes, []byte("#{PREFIX}"), []byte(project.ShortName))
-	fc = bytes.ReplaceAll(fc, []byte("#{the_index}"), []byte(fmt.Sprintf("%02d", songIndex)))
-	fc = bytes.ReplaceAll(fc, []byte("#{sampleId}"), []byte(req.SampleID))
+	// Substitute JSON string contents without breaking quotes in project titles.
+	quoted := func(value string) string {
+		data, _ := json.Marshal(value)
+		return string(data[1 : len(data)-1])
+	}
+	fc := []byte(strings.NewReplacer(
+		"#{PREFIX}", quoted(project.ShortName),
+		"#{PROJECT_SHORT_NAME}", quoted(project.ShortName),
+		"#{PROJECT_TITLE}", quoted(project.Title),
+		"#{the_index}", fmt.Sprintf("%02d", songIndex),
+		"#{sampleId}", quoted(req.SampleID),
+	).Replace(string(projectConfigBytes)))
 
 	name := filepath.Base(song.Edges.Song.Filename)
 	input := filepath.Join(outputDir, "abc", name)
@@ -637,6 +674,7 @@ func (s *projectService) getFolderPatterns(project *ent.Project) map[string]stri
 		"*_alle Stimmen_a3.pdf": "alle_Stimmen",
 	}
 
+	// Override default folder patterns with project-specific ones
 	if configPatterns, ok := project.Config["folderPatterns"].(map[string]interface{}); ok {
 		folderPatterns = make(map[string]string)
 		for pattern, folder := range configPatterns {
@@ -783,7 +821,7 @@ func copyFileWithFlags(src, dst string, flags int) error {
 // sanitizePDF cleans and optimizes a PDF file
 func sanitizePDF(inputPath, outputPath string) error {
 	// Log the start of sanitization
-	slog.Info("starting PDF sanitization",
+	slog.Debug("starting PDF sanitization",
 		"input", inputPath,
 		"output", outputPath,
 		"size_before", getFileSize(inputPath))
@@ -796,7 +834,7 @@ func sanitizePDF(inputPath, outputPath string) error {
 	conf.Eol = "\n"                                     // Use standard newline
 
 	// Log the configuration
-	slog.Info("PDF optimization configuration",
+	slog.Debug("PDF optimization configuration",
 		"validation_mode", conf.ValidationMode,
 		"write_object_stream", conf.WriteObjectStream,
 		"write_xref_stream", conf.WriteXRefStream)
@@ -813,7 +851,7 @@ func sanitizePDF(inputPath, outputPath string) error {
 			"error", err,
 			"duration", duration)
 	} else {
-		slog.Info("PDF sanitization successful",
+		slog.Debug("PDF sanitization successful",
 			"input", inputPath,
 			"output", outputPath,
 			"size_before", getFileSize(inputPath),
@@ -952,7 +990,8 @@ func renderTocABC(template string, songs []*ent.ProjectSong) (string, error) {
 		lines = append(lines, entry)
 		words = append(words, "W:"+entry)
 	}
-	body := strings.Replace(template, "W:{{TOC}}", strings.Join(words, "\n")+"\n", 1)
+	template = strings.NewReplacer("W:{{TOC}}", "W:#{TOC_ENTRIES}", "W:#{TOC}", "W:#{TOC_ENTRIES}").Replace(template)
+	body := strings.ReplaceAll(template, "W:#{TOC_ENTRIES}", strings.Join(words, "\n")+"\n")
 	if strings.TrimSpace(strings.ReplaceAll(template, "\r\n", "\n")) != strings.TrimSpace(defaultTocTemplate) {
 		return body, nil
 	}

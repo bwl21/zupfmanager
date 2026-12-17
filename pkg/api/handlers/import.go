@@ -154,7 +154,22 @@ func (h *ImportHandler) ImportDirectory(c *gin.Context) {
 				summary.Updated++
 			case "unchanged":
 				summary.Unchanged++
+			case "missing":
+				summary.Missing++
 			}
+		}
+
+		// Convert project references (for missing songs)
+		if len(result.Projects) > 0 {
+			projectRefs := make([]models.ProjectReference, len(result.Projects))
+			for j, proj := range result.Projects {
+				projectRefs[j] = models.ProjectReference{
+					ID:        proj.ID,
+					Title:     proj.Title,
+					ShortName: proj.ShortName,
+				}
+			}
+			apiResults[i].Projects = projectRefs
 		}
 	}
 

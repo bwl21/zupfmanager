@@ -107,11 +107,12 @@ type BuildResult struct {
 
 // ImportResult represents the result of an import operation
 type ImportResult struct {
-	Filename string   `json:"filename"`
-	Title    string   `json:"title"`
-	Action   string   `json:"action"` // "created", "updated", or "unchanged"
-	Changes  []string `json:"changes,omitempty"`
-	Error    error    `json:"error,omitempty"`
+	Filename string     `json:"filename"`
+	Title    string     `json:"title"`
+	Action   string     `json:"action"` // "created", "updated", "unchanged", or "missing"
+	Changes  []string   `json:"changes,omitempty"`
+	Error    error      `json:"error,omitempty"`
+	Projects []*Project `json:"projects,omitempty"` // For missing songs: projects that use this song
 }
 
 // SearchOptions represents search configuration
@@ -170,10 +171,21 @@ type GetPreviewPDFRequest struct {
 	AbcFileDir string `json:"abc_file_dir" validate:"required"`
 }
 
+// PaginatedSongs represents a paginated list of songs
+type PaginatedSongs struct {
+	Songs []*Song `json:"songs"`
+	Total int     `json:"total"`
+	Page  int     `json:"page"`
+	Limit int     `json:"limit"`
+}
+
 // SongService interface defines song operations
 type SongService interface {
 	List(ctx context.Context) ([]*Song, error)
+	ListPaginated(ctx context.Context, page, limit int) (*PaginatedSongs, error)
 	Get(ctx context.Context, id int) (*Song, error)
+	Update(ctx context.Context, id int, genre *string) (*Song, error)
+	UpdateMetadata(ctx context.Context, id int, updates map[string]interface{}) (*Song, error)
 	Search(ctx context.Context, query string) ([]*Song, error)
 	SearchAdvanced(ctx context.Context, query string, options SearchOptions) ([]*Song, error)
 	Delete(ctx context.Context, id int) error

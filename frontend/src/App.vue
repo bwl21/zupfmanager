@@ -10,7 +10,7 @@ const route = useRoute()
 <template>
   <UApp>
     <AppHeader />
-    <UContainer as="main" class="py-8 sm:py-10">
+    <UContainer as="main" class="max-w-none py-8 sm:py-10">
       <RouterView :key="route.fullPath" />
     </UContainer>
   </UApp>

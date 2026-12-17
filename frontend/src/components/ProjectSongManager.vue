@@ -23,63 +23,119 @@
     </div>
 
     <!-- Songs List -->
-    <div v-else-if="projectSongs.length > 0" class="bg-white shadow overflow-hidden sm:rounded-md">
-      <ul class="divide-y divide-gray-200">
-        <li v-for="projectSong in sortedProjectSongs" :key="projectSong.id" class="px-6 py-4">
-          <div class="flex flex-wrap gap-2 items-center justify-between">
-            <div class="flex-1 min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <div class="min-w-0 basis-full lg:flex-1 break-all">
-                  <p class="text-sm font-medium text-highlighted truncate">
-                    {{ projectSong.song?.title || 'Unknown Song' }}
-                  </p>
-                  <p class="text-sm text-muted">
-                    {{ projectSong.song?.filename }}
-                  </p>
-
-                  <!-- Project Badges (excluding current project) -->
-                  <div
-                    v-if="getOtherProjects(projectSong.song?.projects).length > 0"
-                    class="flex flex-wrap gap-1 mt-1"
+    <div v-else-if="projectSongs.length" class="border border-default rounded-lg overflow-hidden">
+      <div class="flex flex-wrap gap-3 p-3 items-center">
+        <UInput
+          v-model="filterText"
+          placeholder="Filter by title or filename"
+          aria-label="Filter project songs"
+          icon="i-lucide-search"
+          class="flex-1 min-w-44"
+        />
+        <USelect
+          v-model="difficultyFilter"
+          aria-label="Filter difficulty"
+          :items="['All difficulties', ...levels]"
+        />
+        <span class="text-muted text-sm"
+          >{{ sortedProjectSongs.length }} of {{ projectSongs.length }} songs</span
+        >
+      </div>
+      <datalist id="song-genres">
+        <option v-for="genre in genres" :key="genre" :value="genre" />
+      </datalist>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-muted">
+            <tr>
+              <th
+                v-for="column in columns"
+                :key="column"
+                :aria-sort="
+                  sortBy !== column ? 'none' : direction === 1 ? 'ascending' : 'descending'
+                "
+                class="p-3"
+              >
+                <UButton
+                  size="sm"
+                  color="neutral"
+                  variant="ghost"
+                  class="capitalize"
+                  :trailing-icon="
+                    sortBy !== column
+                      ? 'i-lucide-arrow-up-down'
+                      : direction === 1
+                        ? 'i-lucide-arrow-up'
+                        : 'i-lucide-arrow-down'
+                  "
+                  @click="sort(column)"
+                  >{{ column }}</UButton
+                >
+              </th>
+              <th class="text-right p-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-default">
+            <tr
+              v-for="projectSong in sortedProjectSongs"
+              :key="projectSong.id"
+              class="hover:bg-muted"
+            >
+              <td class="p-3 min-w-48">
+                <RouterLink
+                  :to="'/songs/' + projectSong.song_id"
+                  class="font-medium text-highlighted"
+                  >{{ projectSong.song?.title || 'Unknown song' }}</RouterLink
+                >
+                <p class="text-muted break-all">{{ projectSong.song?.filename }}</p>
+                <p v-if="projectSong.comment" class="text-xs text-toned">
+                  {{ projectSong.comment }}
+                </p>
+                <!-- Project Badges (excluding current project) -->
+                <div
+                  v-if="getOtherProjects(projectSong.song?.projects).length > 0"
+                  class="flex flex-wrap gap-1 mt-1"
+                >
+                  <UButton
+                    variant="soft"
+                    size="xs"
+                    v-for="project in getOtherProjects(projectSong.song?.projects)"
+                    :key="project.id"
+                    @click="navigateToProject(project.id)"
+                    :title="`Go to project: ${project.title}`"
                   >
-                    <UButton
-                      variant="soft"
-                      size="xs"
-                      v-for="project in getOtherProjects(projectSong.song?.projects)"
-                      :key="project.id"
-                      @click="navigateToProject(project.id)"
-                      :title="`Go to project: ${project.title}`"
-                    >
-                      {{ project.short_name }}
-                    </UButton>
-                  </div>
+                    {{ project.short_name }}
+                  </UButton>
                 </div>
-
-                <!-- Difficulty Badge/Select -->
-                <div class="relative">
-                  <USelect
-                    aria-label="Difficulty"
-                    size="sm"
-                    :model-value="projectSong.difficulty"
-                    :class="getDifficultyColor(projectSong.difficulty)"
-                    :items="['easy', 'medium', 'hard', 'expert']"
-                    @update:model-value="updateDifficulty(projectSong, $event)"
-                  />
-                </div>
-
-                <!-- Priority Badge/Select -->
-                <div class="relative">
-                  <USelect
-                    aria-label="Priority"
-                    size="sm"
-                    :model-value="projectSong.priority"
-                    :items="[1, 2, 3, 4]"
-                    @update:model-value="updatePriority(projectSong, $event)"
-                  />
-                </div>
-
-                <!-- Action Buttons -->
-                <div class="flex flex-wrap gap-2">
+              </td>
+              <td class="p-3">
+                <GenreEditor
+                  v-if="projectSong.song"
+                  :song="projectSong.song"
+                  @saved="projectSong.song.genre = $event"
+                />
+              </td>
+              <td class="p-3">
+                <USelect
+                  aria-label="Difficulty"
+                  size="sm"
+                  :model-value="projectSong.difficulty"
+                  :class="getDifficultyColor(projectSong.difficulty)"
+                  :items="['easy', 'medium', 'hard', 'expert']"
+                  @update:model-value="updateDifficulty(projectSong, $event)"
+                />
+              </td>
+              <td class="p-3">
+                <USelect
+                  aria-label="Priority"
+                  size="sm"
+                  :model-value="projectSong.priority"
+                  :items="[1, 2, 3, 4]"
+                  @update:model-value="updatePriority(projectSong, $event)"
+                />
+              </td>
+              <td class="p-3">
+                <div class="flex justify-end gap-2">
                   <UButton
                     size="sm"
                     variant="outline"
@@ -104,18 +160,15 @@
                     >Remove</UButton
                   >
                 </div>
-              </div>
-
-              <!-- Comment -->
-              <p v-if="projectSong.comment" class="mt-2 text-sm text-toned">
-                {{ projectSong.comment }}
-              </p>
-            </div>
-          </div>
-        </li>
-      </ul>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="p-4 text-muted" v-if="!sortedProjectSongs.length">
+          No songs match these filters.
+        </p>
+      </div>
     </div>
-
     <!-- Empty State -->
     <div v-else class="text-center py-12">
       <UIcon name="i-lucide-music-2" class="mx-auto h-12 w-12 text-gray-400 block shrink-0" />
@@ -153,6 +206,9 @@
 </template>
 
 <script setup lang="ts">
+import GenreEditor from '@/components/GenreEditor.vue'
+import { genreOptions } from '@/components/songOptions'
+import UInput from '@nuxt/ui/components/Input.vue'
 import UIcon from '@nuxt/ui/components/Icon.vue'
 import { useToast } from '@nuxt/ui/composables/useToast'
 import { useConfirm } from '@/components/useConfirm'
@@ -187,15 +243,31 @@ const showPreviewModal = ref(false)
 const editingProjectSong = ref<ProjectSongResponse | null>(null)
 const previewingSong = ref<ProjectSongResponse | null>(null)
 
-// Computed property for sorted songs
+const columns = ['title', 'genre', 'difficulty', 'priority'] as const
+const levels = ['easy', 'medium', 'hard', 'expert']
+const difficultyFilter = ref('All difficulties')
+const filterText = ref('')
+const genres = computed(() => genreOptions(projectSongs.value.map((p) => p.song)))
 const sortedProjectSongs = computed(() => {
-  return [...projectSongs.value].sort((a, b) => {
-    const titleA = a.song?.title || 'Unknown Song'
-    const titleB = b.song?.title || 'Unknown Song'
-    return titleA.localeCompare(titleB, 'de', { sensitivity: 'base' })
-  })
+  const q = filterText.value.trim().toLowerCase()
+  return projectSongs.value
+    .filter(
+      (p) =>
+        (difficultyFilter.value === 'All difficulties' ||
+          p.difficulty === difficultyFilter.value) &&
+        [p.song?.title, p.song?.filename].some((v) => (v || '').toLowerCase().includes(q)),
+    )
+    .sort((a, b) => {
+      const key = sortBy.value
+      if (key === 'priority') return direction.value * (a.priority - b.priority)
+      if (key === 'difficulty')
+        return direction.value * (levels.indexOf(a.difficulty) - levels.indexOf(b.difficulty))
+      return (
+        direction.value *
+        (a.song?.[key] || '').localeCompare(b.song?.[key] || '', 'de', { sensitivity: 'base' })
+      )
+    })
 })
-
 // Helper functions
 const getOtherProjects = (projects?: Array<{ id: number; title: string; short_name: string }>) => {
   if (!projects) return []
@@ -258,6 +330,7 @@ const removeProjectSong = async (projectSong: ProjectSongResponse) => {
 
   try {
     await projectSongApi.remove(props.projectId, projectSong.song_id)
+    toast.add({ title: 'Song removed from project', color: 'success' })
     await loadProjectSongs() // Reload the list
   } catch (err) {
     toast.add({ title: 'Failed to remove song from project', color: 'error' })
@@ -329,4 +402,10 @@ onMounted(() => {
   loadProjectSongs()
   loadProject()
 })
+const sortBy = ref<(typeof columns)[number]>('title')
+const direction = ref(1)
+function sort(column: typeof sortBy.value) {
+  direction.value = sortBy.value === column ? -direction.value : 1
+  sortBy.value = column
+}
 </script>

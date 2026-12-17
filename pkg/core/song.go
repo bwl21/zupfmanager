@@ -102,6 +102,37 @@ func (s *songService) List(ctx context.Context) ([]*Song, error) {
 	return songs, nil
 }
 
+// ListPaginated returns a paginated list of songs with their project associations
+func (s *songService) ListPaginated(ctx context.Context, page, limit int) (*PaginatedSongs, error) {
+	// Count total songs
+	total, err := s.db.Song.Query().Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	offset := (page - 1) * limit
+	entSongs, err := s.db.Song.Query().
+		Offset(offset).
+		Limit(limit).
+		All(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	songs := SongsFromEnt(entSongs)
+
+	if err := s.loadProjectAssociations(ctx, songs); err != nil {
+		return nil, err
+	}
+
+	return &PaginatedSongs{
+		Songs: songs,
+		Total: total,
+		Page:  page,
+		Limit: limit,
+	}, nil
+}
+
 // Get returns a song by ID
 func (s *songService) Get(ctx context.Context, id int) (*Song, error) {
 	entSong, err := s.db.Song.Get(ctx, id)
@@ -167,6 +198,36 @@ func (s *songService) SearchAdvanced(ctx context.Context, query string, options 
 	}
 	
 	return songs, nil
+}
+
+// Update updates a song's fields (deprecated, use UpdateMetadata)
+func (s *songService) Update(ctx context.Context, id int, genre *string) (*Song, error) {
+	entSong, err := s.db.Song.UpdateOneID(id).SetNillableGenre(genre).Save(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to update song: %w", err)
+	}
+	return SongFromEnt(entSong), nil
+}
+
+// UpdateMetadata updates a song's metadata fields (genre, copyright, tocinfo)
+func (s *songService) UpdateMetadata(ctx context.Context, id int, updates map[string]interface{}) (*Song, error) {
+	query := s.db.Song.UpdateOneID(id)
+	
+	if genre, ok := updates["genre"].(*string); ok && genre != nil {
+		query = query.SetGenre(*genre)
+	}
+	if copyright, ok := updates["copyright"].(*string); ok && copyright != nil {
+		query = query.SetCopyright(*copyright)
+	}
+	if tocinfo, ok := updates["tocinfo"].(*string); ok && tocinfo != nil {
+		query = query.SetTocinfo(*tocinfo)
+	}
+	
+	entSong, err := query.Save(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to update song: %w", err)
+	}
+	return SongFromEnt(entSong), nil
 }
 
 // Delete removes a song from the database

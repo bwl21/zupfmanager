@@ -41,8 +41,8 @@ async function openInFileExplorer() {
 </script>
 
 <template>
-  <header class="bg-default border-b border-default">
-    <UContainer class="flex flex-wrap items-center gap-x-8 gap-y-3 py-4">
+  <header class="sticky top-0 z-30 bg-default border-b border-default">
+    <UContainer class="max-w-none flex flex-wrap items-center gap-x-8 gap-y-3 py-4">
       <ULink
         to="/"
         class="flex items-center gap-2.5 text-xl tracking-tight font-bold text-highlighted"

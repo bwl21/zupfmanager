@@ -12,9 +12,8 @@ import (
 
 func TestServices_Integration(t *testing.T) {
 	// Create service container
-	services, err := NewServices()
-	require.NoError(t, err)
-	defer services.Close()
+	services, cleanup := setupImportTest(t)
+	defer cleanup()
 	
 	ctx := context.Background()
 	

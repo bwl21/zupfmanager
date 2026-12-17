@@ -77,7 +77,13 @@ export const projectApi = {
 
 // Song API
 export const songApi = {
-  list: (): Promise<SongListResponse> => api.get('/api/v1/songs').then((res) => res.data),
+  list: (params?: { page?: number; limit?: number }): Promise<SongListResponse> => {
+    const query = new URLSearchParams()
+    if (params?.page) query.append('page', params.page.toString())
+    if (params?.limit) query.append('limit', params.limit.toString())
+    const qs = query.toString()
+    return api.get(`/api/v1/songs${qs ? '?' + qs : ''}`).then((res) => res.data)
+  },
 
   get: (id: number): Promise<SongResponse> =>
     api.get(`/api/v1/songs/${id}`).then((res) => res.data),
@@ -87,7 +93,7 @@ export const songApi = {
     if (options?.title !== undefined) params.append('title', options.title.toString())
     if (options?.filename !== undefined) params.append('filename', options.filename.toString())
     if (options?.genre !== undefined) params.append('genre', options.genre.toString())
-    
+
     return api.get(`/api/v1/songs/search?${params}`).then((res) => res.data)
   },
 
@@ -105,6 +111,9 @@ export const songApi = {
 
   cleanupPreviewPDFs: (id: number): Promise<MessageResponse> =>
     api.delete(`/api/v1/songs/${id}/preview-pdfs`).then((res) => res.data),
+
+  update: (id: number, data: { genre?: string; copyright?: string; tocinfo?: string }): Promise<SongResponse> =>
+    api.put(`/api/v1/songs/${id}`, data).then((res) => res.data),
 
   delete: (id: number): Promise<MessageResponse> =>
     api.delete(`/api/v1/songs/${id}`).then((res) => res.data)

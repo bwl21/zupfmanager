@@ -1,12 +1,6 @@
 <template>
   <div class="space-y-6">
-    <!-- Back Button -->
-    <div>
-      <UButton icon="i-lucide-arrow-left" color="neutral" variant="ghost" @click="$router.back()"
-        >Back to Projects</UButton
-      >
-    </div>
-
+    <BreadcrumbNav section="Projects" :title="data?.title" />
     <!-- Project Details -->
     <UCard v-if="data" :ui="{ body: 'p-0 sm:p-0' }">
       <div class="px-6 py-4 border-b border-default">
@@ -129,14 +123,16 @@
 </template>
 
 <script setup lang="ts">
+import { useToast } from '@nuxt/ui/composables/useToast'
+import BreadcrumbNav from '@/components/Layout/BreadcrumbNav.vue'
 import UBadge from '@nuxt/ui/components/Badge.vue'
 import UIcon from '@nuxt/ui/components/Icon.vue'
 import { useConfirm } from '@/components/useConfirm'
 import UButton from '@nuxt/ui/components/Button.vue'
 import UCard from '@nuxt/ui/components/Card.vue'
 import { ref } from 'vue'
-import { useQuery } from '@tanstack/vue-query'
-import { useRoute, RouterLink } from 'vue-router'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { projectApi } from '@/services/api'
 import type { ProjectResponse } from '@/types/api'
 import ProjectSongManager from '@/components/ProjectSongManager.vue'
@@ -144,9 +140,12 @@ import ProjectBuildManager from '@/components/ProjectBuildManager.vue'
 import ProjectConfigModal from '@/components/ProjectConfigModal.vue'
 import EditProjectModal from '@/components/EditProjectModal.vue'
 
+const toast = useToast()
 const confirmAction = useConfirm()
 
 const route = useRoute()
+const router = useRouter()
+const client = useQueryClient()
 const projectId = parseInt(route.params.id as string)
 
 // State
@@ -168,8 +167,15 @@ const confirmDelete = async () => {
       'Delete project',
     )
   ) {
-    // TODO: Implement project deletion
-    console.log('Delete project:', projectId)
+    try {
+      await projectApi.delete(projectId)
+      await router.push('/projects')
+      client.invalidateQueries({ queryKey: ['projects'] })
+      client.invalidateQueries({ queryKey: ['songs'] })
+      toast.add({ title: 'Project deleted', color: 'success' })
+    } catch {
+      toast.add({ title: 'Could not delete project', color: 'error' })
+    }
   }
 }
 
