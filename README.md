@@ -28,7 +28,7 @@ Zupfmanager is a specialized tool for managing and building music projects for z
 ### Prerequisites
 
 - Go 1.23 or higher
-- Node.js (for Zupfnoter rendering)
+- Node.js 22 or newer on PATH (tested with Node.js 24)
 
 ### From Source
 
@@ -195,7 +195,7 @@ T:Song Title
 ### Prerequisites
 
 - Go 1.23 or higher
-- Node.js (for Zupfnoter rendering)
+- Node.js 22 or newer on PATH (tested with Node.js 24)
 - SQLite (for local development database)
 - Make (for build automation)
 
@@ -221,12 +221,17 @@ T:Song Title
    ```bash
    # Install Go dependencies
    go mod download
-   
-   # Install Zupfnoter dependencies
-   cd internal/zupfnoter
-   npm install
-   cd ../..
+
    ```
+
+The Go executable embeds Zupfnoter TS 0.18.3 and its CLI dependencies.
+Choose **Print format** in the build dialog. A3 is the default. A4 splits
+each sheet across multiple pages. A3 + A4 generates both versions.
+The selection applies to songs and the ABC table of contents. HTML printing
+uses its own page layout. The CLI accepts `project build ID --format A3-A4`.
+The build API accepts `format` with values `A3`, `A4` or `A3-A4`.
+PDFs and SVGs are written to the project's `pdf/` folder. Only PDFs enter
+the print folders. No separate CLI installation or path setting is required.
 
 ### Building the Application
 
@@ -542,7 +547,7 @@ go mod tidy
 
 - **Permission denied errors**: Try running with `sudo` or fix file permissions
 - **Database issues**: Delete `data/zupfmanager.db` and restart the application
-- **Zupfnoter not found**: Make sure Node.js is installed and Zupfnoter dependencies are installed
+- **Zupfnoter not found**: Check that the server can run `node --version`. Unset `ZUPFNOTER_PATH` to use the bundled CLI.
 - **Build failures**: Run `go clean -modcache` and try again
 
 ### Code Style

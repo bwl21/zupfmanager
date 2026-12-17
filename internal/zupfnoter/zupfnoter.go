@@ -3,62 +3,36 @@ package zupfnoter
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"fmt"
 	"log/slog"
 	"os"
 	"os/exec"
-
-	_ "embed"
 )
 
-var (
-	//go:embed zupfnoter-cli.min.js
-	zupfnoter []byte
+//go:embed zupfnoter-cli.min.mjs
+var cli []byte
 
-	ZupfnoterPath string
-)
-
-func init() {
-	ZupfnoterPath = os.Getenv("ZUPFNOTER_PATH")
-}
-
+// Run uses the bundled TypeScript renderer unless a developer supplies a CLI.
 func Run(ctx context.Context, args ...string) (string, string, error) {
-	var stdoutBuf, stderrBuf bytes.Buffer
-
+	node, err := exec.LookPath("node")
+	if err != nil {
+		return "", "", fmt.Errorf("Zupfnoter TS requires Node.js on PATH: %w", err)
+	}
+	var cmd *exec.Cmd
+	if path := os.Getenv("ZUPFNOTER_PATH"); path != "" {
+		cmd = exec.CommandContext(ctx, node, append([]string{path}, args...)...)
+	} else {
+		// Avoid temporary scripts and module lookup in the installation directory.
+		cmd = exec.CommandContext(ctx, node, append([]string{"--input-type=module", "-"}, args...)...)
+		cmd.Stdin = bytes.NewReader(cli)
+	}
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	err = cmd.Run()
 	if os.Getenv("ZUPFNOTER_DEBUG") != "" {
-		var files []string
-		for _, arg := range args {
-			fc, _ := os.ReadFile(arg)
-			files = append(files, string(fc))
-		}
-		slog.Info("running zupfnoter", "args", args, "files", files)
-		return "", "", nil
+		slog.Info("Zupfnoter", "args", cmd.Args, "stdout", stdout.String(), "exit", err)
 	}
-
-	scriptPath := ZupfnoterPath
-	if scriptPath == "" {
-		// Do not keep the embedded script in the system temp directory between
-		// invocations. macOS may remove old files from /var/folders, leaving the
-		// package-level path pointing at a file that no longer exists.
-		tempFile, err := os.CreateTemp("", "zupfnoter-*.js")
-		if err != nil {
-			return "", "", fmt.Errorf("failed to create zupfnoter script: %w", err)
-		}
-		scriptPath = tempFile.Name()
-		defer os.Remove(scriptPath)
-		if _, err := tempFile.Write(zupfnoter); err != nil {
-			tempFile.Close()
-			return "", "", fmt.Errorf("failed to write zupfnoter script: %w", err)
-		}
-		if err := tempFile.Close(); err != nil {
-			return "", "", fmt.Errorf("failed to close zupfnoter script: %w", err)
-		}
-	}
-
-	cmd := exec.CommandContext(ctx, "node", append([]string{scriptPath}, args...)...)
-	cmd.Stdout = &stdoutBuf
-	cmd.Stderr = &stderrBuf
-
-	err := cmd.Run()
-	return stdoutBuf.String(), stderrBuf.String(), err
+	return stdout.String(), stderr.String(), err
 }

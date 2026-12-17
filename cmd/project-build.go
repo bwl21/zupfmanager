@@ -14,12 +14,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-
-
 var (
 	projectBuildOutputDir         string
 	projectBuildAbcFileDir        string
 	projectBuildPriorityThreshold int
+	projectBuildFormat            string
 	projectSampleId               string
 )
 
@@ -103,6 +102,7 @@ var projectBuildCmd = &cobra.Command{
 		}()
 
 		buildReq := core.BuildProjectRequest{
+			Format:            projectBuildFormat,
 			ProjectID:         projectID,
 			OutputDir:         projectBuildOutputDir,
 			AbcFileDir:        projectBuildAbcFileDir,
@@ -116,6 +116,7 @@ var projectBuildCmd = &cobra.Command{
 
 func init() {
 	projectCmd.AddCommand(projectBuildCmd)
+	projectBuildCmd.Flags().StringVar(&projectBuildFormat, "format", core.DefaultBuildFormat, "Zupfnoter output format (A3, A4 or A3-A4)")
 
 	projectBuildCmd.Flags().StringVarP(&projectBuildOutputDir, "output-dir", "o", "", "The directory to output the build results")
 	projectBuildCmd.Flags().StringVarP(&projectBuildAbcFileDir, "abc-file-dir", "a", "", "The directory to find the ABC files")

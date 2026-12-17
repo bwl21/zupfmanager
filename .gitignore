@@ -34,5 +34,5 @@ MBT-2025
 TEST/
 
 # Temporary build artifacts
-zupfnoter
+/zupfnoter
 MBT-2026
