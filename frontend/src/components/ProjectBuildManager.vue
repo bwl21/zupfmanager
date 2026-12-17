@@ -139,7 +139,7 @@
                     </div>
 
                     <!-- Error Message -->
-                    <div v-if="build.error" class="mt-2 p-2 bg-red-50 rounded text-xs text-red-700">
+                    <div v-if="build.error" class="max-h-48 overflow-auto wrap-anywhere mt-2 p-2 bg-red-50 rounded text-xs text-red-700">
                       {{ build.error }}
                     </div>
                   </div>

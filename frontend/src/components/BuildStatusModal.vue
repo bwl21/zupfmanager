@@ -98,7 +98,7 @@
             <UIcon name="i-lucide-circle-alert" class="h-5 w-5 text-red-400 shrink-0" />
             <div class="ml-3">
               <h4 class="text-sm font-medium text-red-800">Build Error</h4>
-              <p class="mt-1 text-sm text-red-700">{{ build.error || buildStatus?.error }}</p>
+              <p class="max-h-48 overflow-auto wrap-anywhere mt-1 text-sm text-red-700">{{ build.error || buildStatus?.error }}</p>
             </div>
           </div>
         </div>
