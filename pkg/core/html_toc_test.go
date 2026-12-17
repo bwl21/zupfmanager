@@ -8,12 +8,14 @@ import (
 	"testing"
 
 	"github.com/bwl21/zupfmanager/internal/ent"
+	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 
 func TestCreateHTMLToc(t *testing.T) {
 	// Create test project
 	project := &ent.Project{
 		ShortName: "TEST",
+		Title:     "Notensammlung",
 		Config:    make(map[string]interface{}),
 	}
 
@@ -83,58 +85,29 @@ func TestCreateHTMLToc(t *testing.T) {
 		t.Error("HTML should contain DOCTYPE declaration")
 	}
 
-	if !strings.Contains(htmlContent, "<title>Inhaltsverzeichnis - TEST</title>") {
-		t.Error("HTML should contain correct title with project name")
-	}
-
-	if !strings.Contains(htmlContent, "<h1>Inhaltsverzeichnis</h1>") {
-		t.Error("HTML should contain main heading")
-	}
-
-	if !strings.Contains(htmlContent, "Notensammlung TEST") {
-		t.Error("HTML should contain project subtitle")
-	}
-
-	// Validate table structure
-	if !strings.Contains(htmlContent, "<table class=\"toc-table\">") {
-		t.Error("HTML should contain TOC table")
-	}
-
-	if !strings.Contains(htmlContent, "<th class=\"toc-number\">Nr.</th>") {
-		t.Error("HTML should contain table headers")
-	}
-
-	// Validate song entries
-	expectedEntries := []string{
-		"<td class=\"toc-number\">01</td>",
-		"<td class=\"toc-title\">Test Song 1</td>",
-		"<td class=\"toc-info\">Komponist A</td>",
-		"<td class=\"toc-number\">02</td>",
-		"<td class=\"toc-title\">Test Song 2</td>", 
-		"<td class=\"toc-info\">Komponist B</td>",
-		"<td class=\"toc-number\">03</td>",
-		"<td class=\"toc-title\">Test Song 3</td>",
-		"<td class=\"toc-info\"></td>", // Empty for song without tocinfo
-	}
-
-	for _, expected := range expectedEntries {
-		if !strings.Contains(htmlContent, expected) {
-			t.Errorf("HTML should contain '%s'", expected)
+	for _, expected := range []string{
+		`<title>Inhaltsverzeichnis - Notensammlung</title>`,
+		`<h1>TEST - Notensammlung</h1>`,
+		`<div class="toc-entries">`,
+	} {
+		if strings.Count(htmlContent, expected) != 1 {
+			t.Errorf("expected exactly one %q", expected)
 		}
 	}
 
-	// Validate CSS classes
-	expectedClasses := []string{
-		"toc-entry",
-		"toc-number",
-		"toc-title",
-		"toc-info",
-		"toc-table",
+	// Check numbering, order and the optional composer in the paragraph layout.
+	entries := strings.Split(htmlContent, `<p class="toc-entry">`)[1:]
+	if len(entries) != len(projectSongs) {
+		t.Fatalf("got %d entries, want %d", len(entries), len(projectSongs))
 	}
-
-	for _, class := range expectedClasses {
-		if !strings.Contains(htmlContent, class) {
-			t.Errorf("HTML should contain CSS class '%s'", class)
+	for i, want := range []string{
+		`<span class="toc-number">01</span> <span class="toc-title">Test Song 1 - Komponist A</span>`,
+		`<span class="toc-number">02</span> <span class="toc-title">Test Song 2 - Komponist B</span>`,
+		`<span class="toc-number">03</span> <span class="toc-title">Test Song 3</span>`,
+	} {
+		entry, _, closed := strings.Cut(entries[i], "</p>")
+		if got := strings.Join(strings.Fields(entry), " "); !closed || got != want {
+			t.Errorf("entry %d: got %q, want %q followed by </p>", i+1, got, want)
 		}
 	}
 
@@ -147,5 +120,15 @@ func TestCreateHTMLToc(t *testing.T) {
 		t.Error("HTML should contain page formatting CSS")
 	}
 
-	t.Logf("✅ HTML TOC created successfully at: %s", htmlFile)
+	if !testing.Short() {
+		pdf := filepath.Join(outputDir, "druckdateien", "noten", "00_00_inhaltsverzeichnis_noten.pdf")
+		t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // Keep pdfcpu configuration local to the test.
+		pages, err := api.PageCountFile(pdf)
+		if err != nil {
+			t.Fatalf("read printable TOC PDF: %v", err)
+		}
+		if pages != 1 {
+			t.Errorf("TOC PDF has %d pages, want 1", pages)
+		}
+	}
 }
