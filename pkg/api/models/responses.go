@@ -172,6 +172,7 @@ type ProjectSongsResponse struct {
 
 // BuildProjectRequest represents a request to build a project
 type BuildProjectRequest struct {
+	Format            string  `json:"format,omitempty" enums:"A3,A4,A3-A4" example:"A3"`
 	OutputDir         *string `json:"output_dir,omitempty" example:"my-project"`
 	AbcFileDir        *string `json:"abc_file_dir,omitempty" example:"/path/to/abc/files"`
 	PriorityThreshold *int    `json:"priority_threshold,omitempty" example:"2" minimum:"1" maximum:"4"`
@@ -208,6 +209,7 @@ type BuildListResponse struct {
 
 // BuildDefaultsResponse represents default values for build configuration
 type BuildDefaultsResponse struct {
+	Format            string `json:"format" enums:"A3,A4,A3-A4" example:"A3"`
 	OutputDir         string `json:"output_dir" example:"my-project"`
 	AbcFileDir        string `json:"abc_file_dir" example:"/path/to/abc/files"`
 	PriorityThreshold int    `json:"priority_threshold" example:"4" minimum:"1" maximum:"4"`

@@ -62,7 +62,10 @@ export interface ProjectSongsResponse {
 }
 
 // Project Build Types
+export type BuildFormat = 'A3' | 'A4' | 'A3-A4'
+
 export interface BuildProjectRequest {
+  format?: BuildFormat
   output_dir?: string
   abc_file_dir?: string
   priority_threshold?: number // 1-4
@@ -95,6 +98,7 @@ export interface BuildListResponse {
 }
 
 export interface BuildDefaultsResponse {
+  format: BuildFormat
   output_dir: string
   abc_file_dir: string
   priority_threshold: number

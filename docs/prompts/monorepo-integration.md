@@ -50,7 +50,8 @@ Zurückschreiben von ABC-Dateien. Die Integration muss ohne diesen Dienst laufen
    `apps/cli/src/index.ts` mit der optionalen JSON-Datei als drittem Argument.
    Übernimm den eingebetteten Renderer aus `internal/zupfnoter` und ersetze
    den Git-Download beim Bündeln durch die lokalen Workspace-Quellen.
-   Erhalte `--format A3` für Stücke und ABC-Inhaltsverzeichnis. Teste
+   Erhalte die Formatwahl A3 (Standard), A4 und A3 + A4 für Stücke und
+   ABC-Inhaltsverzeichnis. Teste
    Aufrufe mit und ohne externe Konfiguration. Ein erfolgreicher TS-Lauf ohne
    `.abc.err.log` muss gelingen. Ein Fehler beim Rendern muss weiterhin
    den Build mit einer verständlichen Diagnose abbrechen.

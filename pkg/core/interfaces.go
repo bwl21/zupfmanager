@@ -75,6 +75,7 @@ type UpdateProjectSongRequest struct {
 
 // BuildProjectRequest represents the data needed to build a project
 type BuildProjectRequest struct {
+	Format            string `json:"format,omitempty"`
 	ProjectID         int    `json:"project_id" validate:"required,min=1"`
 	OutputDir         string `json:"output_dir,omitempty"`
 	AbcFileDir        string `json:"abc_file_dir,omitempty"`

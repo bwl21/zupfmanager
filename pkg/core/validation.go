@@ -23,7 +23,7 @@ func (e ValidationErrors) Error() string {
 	if len(e) == 0 {
 		return "no validation errors"
 	}
-	
+
 	var messages []string
 	for _, err := range e {
 		messages = append(messages, err.Error())
@@ -88,6 +88,12 @@ func ValidateBuildProjectRequest(req BuildProjectRequest) error {
 			Field:   "project_id",
 			Message: "project_id must be a positive integer",
 		})
+	}
+
+	switch req.Format {
+	case "", "A3", "A4", "A3-A4":
+	default:
+		errors = append(errors, ValidationError{Field: "format", Message: "format must be A3, A4 or A3-A4"})
 	}
 
 	// Validate PriorityThreshold if provided

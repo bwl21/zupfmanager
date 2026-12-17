@@ -225,7 +225,11 @@ T:Song Title
    ```
 
 The Go executable embeds Zupfnoter TS 0.18.3 and its CLI dependencies.
-Project builds request `--format A3` for songs and the ABC table of contents.
+Choose **Print format** in the build dialog. A3 is the default. A4 splits
+each sheet across multiple pages. A3 + A4 generates both versions.
+The selection applies to songs and the ABC table of contents. HTML printing
+uses its own page layout. The CLI accepts `project build ID --format A3-A4`.
+The build API accepts `format` with values `A3`, `A4` or `A3-A4`.
 PDFs and SVGs are written to the project's `pdf/` folder. Only PDFs enter
 the print folders. No separate CLI installation or path setting is required.
 

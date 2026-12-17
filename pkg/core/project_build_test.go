@@ -104,10 +104,11 @@ C D E F|]
 	song := &ent.ProjectSong{}
 	song.Edges.Song = &ent.Song{Filename: "source.abc", Title: "Test", Copyright: "Test"}
 	s := &projectService{}
-	if err := s.buildSong(context.Background(), dir, dir, 1, song, "", project); err != nil {
+	req := BuildProjectRequest{AbcFileDir: dir, OutputDir: dir, Format: DefaultBuildFormat}
+	if err := s.buildSong(context.Background(), req, 1, song, project); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.createToc(context.Background(), project, []*ent.ProjectSong{song}, dir); err != nil {
+	if err := s.createToc(context.Background(), project, []*ent.ProjectSong{song}, req); err != nil {
 		t.Fatal(err)
 	}
 	for _, file := range []string{"pdf/other_TS-01_a3.svg", "druckdateien/large/01_other_TS-01_a3.pdf", "referenz/Test/other_TS-01_a3.pdf", "pdf/00_inhaltsverzeichnis_alle Stimmen_a3.pdf"} {
@@ -122,7 +123,21 @@ C D E F|]
 	if data, err := os.ReadFile(input); err != nil || string(data) != abc {
 		t.Fatal("original changed")
 	}
-	if err := s.renderABC(context.Background(), project, dir, "source.abc", 1, []byte("{"), ""); err == nil || !strings.Contains(err.Error(), "source.abc") {
+	if err := s.renderABC(context.Background(), project, req, "source.abc", 1, []byte("{"), ""); err == nil || !strings.Contains(err.Error(), "source.abc") {
 		t.Fatalf("expected CLI error, got %v", err)
+	}
+}
+
+func TestBuildFormatSelection(t *testing.T) {
+	for _, format := range []string{"", "A3", "A4", "A3-A4"} {
+		if err := ValidateBuildProjectRequest(BuildProjectRequest{ProjectID: 1, Format: format}); err != nil {
+			t.Errorf("%q: %v", format, err)
+		}
+	}
+	if err := ValidateBuildProjectRequest(BuildProjectRequest{ProjectID: 1, Format: "A2"}); err == nil {
+		t.Fatal("invalid format accepted")
+	}
+	if DefaultBuildFormat != "A3" {
+		t.Fatal("expected A3 by default")
 	}
 }

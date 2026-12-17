@@ -60,8 +60,8 @@ Werten. Der TS-Renderer schreibt SVG und PDF. Der Manager muss auch ohne
 die bisher erwartete Datei `<datei>.abc.err.log` einen erfolgreichen Lauf
 erkennen und Fehler über Exitcode und Standardfehlerausgabe melden.
 
-Für Stücke und ABC-Inhaltsverzeichnis setzt der Manager `--format A3`.
-So werden keine zusätzlichen segmentierten A4-Seiten einsortiert. Der
+Für Stücke und ABC-Inhaltsverzeichnis gilt das beim Build gewählte Format.
+A3 ist voreingestellt. A4 und A3 + A4 können explizit gewählt werden. Der
 CLI-Pfad entfällt für Anwender. Die Node-Laufzeit bleibt zunächst Voraussetzung.
 
 ## Alternativen und Folgen

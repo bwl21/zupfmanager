@@ -24,6 +24,7 @@ import (
 )
 
 const (
+	DefaultBuildFormat    = "A3"
 	zupfnoterConfigString = "%%%%zupfnoter.config"
 )
 
@@ -37,6 +38,12 @@ func (s *projectService) ExecuteProjectBuild(ctx context.Context, req BuildProje
 
 // ExecuteProjectBuildWithProgress performs the actual project build logic with progress updates
 func (s *projectService) ExecuteProjectBuildWithProgress(ctx context.Context, req BuildProjectRequest, progressCallback ProgressCallback) error {
+	if err := ValidateBuildProjectRequest(req); err != nil {
+		return err
+	}
+	if req.Format == "" {
+		req.Format = DefaultBuildFormat
+	}
 	// Get the project first
 	project, err := s.db.Project.Get(ctx, req.ProjectID)
 	if err != nil {
@@ -65,10 +72,11 @@ func (s *projectService) ExecuteProjectBuildWithProgress(ctx context.Context, re
 	// Attach the songs to the project for compatibility with the rest of the code
 	project.Edges.ProjectSongs = projectSongs
 
-	return s.buildProject(ctx, req.AbcFileDir, req.OutputDir, project, req.SampleID, progressCallback)
+	return s.buildProject(ctx, req, project, progressCallback)
 }
 
-func (s *projectService) buildProject(ctx context.Context, abcFileDir, outputDir string, project *ent.Project, sampleId string, progressCallback ProgressCallback) error {
+func (s *projectService) buildProject(ctx context.Context, req BuildProjectRequest, project *ent.Project, progressCallback ProgressCallback) error {
+	outputDir := req.OutputDir
 	updateProgress := func(progress int, message string) {
 		if progressCallback != nil {
 			progressCallback(progress, message)
@@ -143,7 +151,7 @@ func (s *projectService) buildProject(ctx context.Context, abcFileDir, outputDir
 		song := song
 		songIndex := id
 		eg.Go(func() error {
-			err := s.buildSong(ctx, abcFileDir, outputDir, songIndex+1, song, sampleId, project)
+			err := s.buildSong(ctx, req, songIndex+1, song, project)
 			if err == nil {
 				progressMu.Lock()
 				defer progressMu.Unlock()
@@ -161,7 +169,7 @@ func (s *projectService) buildProject(ctx context.Context, abcFileDir, outputDir
 	}
 
 	updateProgress(80, "Creating table of contents")
-	if err := s.createToc(context.Background(), project, projectSongs, outputDir); err != nil {
+	if err := s.createToc(context.Background(), project, projectSongs, req); err != nil {
 		return fmt.Errorf("failed to create table of contents: %w", err)
 	}
 
@@ -206,7 +214,8 @@ func (s *projectService) buildProject(ctx context.Context, abcFileDir, outputDir
 // Rest of the helper functions...
 // (I'll add them in the next step to keep this manageable)
 
-func (s *projectService) createToc(ctx context.Context, project *ent.Project, projectSongs []*ent.ProjectSong, outputDir string) error {
+func (s *projectService) createToc(ctx context.Context, project *ent.Project, projectSongs []*ent.ProjectSong, req BuildProjectRequest) error {
+	outputDir := req.OutputDir
 	templateFile := filepath.Join(project.ShortName, "tpl", "999_inhaltsverzeichnis_template.abc")
 	toctemplateBytes, err := os.ReadFile(templateFile)
 	if err != nil {
@@ -231,7 +240,7 @@ func (s *projectService) createToc(ctx context.Context, project *ent.Project, pr
 		return fmt.Errorf("failed to write toc file: %w", err)
 	}
 
-	return s.renderABC(ctx, project, outputDir, tocSongFilename, 0, nil, "")
+	return s.renderABC(ctx, project, req, tocSongFilename, 0, nil, "")
 }
 
 func (s *projectService) createHTMLToc(ctx context.Context, project *ent.Project, projectSongs []*ent.ProjectSong, outputDir string) error {
@@ -478,7 +487,8 @@ func (s *projectService) getBuiltInHTMLTocTemplate() string {
 </html>`
 }
 
-func (s *projectService) buildSong(ctx context.Context, abcFileDir, outputDir string, songIndex int, song *ent.ProjectSong, projectSampleId string, project *ent.Project) error {
+func (s *projectService) buildSong(ctx context.Context, req BuildProjectRequest, songIndex int, song *ent.ProjectSong, project *ent.Project) error {
+	abcFileDir, outputDir := req.AbcFileDir, req.OutputDir
 	slog.Info("building song", "song", song.Edges.Song.Title)
 
 	abcFile, err := os.ReadFile(filepath.Join(abcFileDir, song.Edges.Song.Filename))
@@ -500,14 +510,14 @@ func (s *projectService) buildSong(ctx context.Context, abcFileDir, outputDir st
 	}
 	fc := bytes.ReplaceAll(projectConfigBytes, []byte("#{PREFIX}"), []byte(project.ShortName))
 	fc = bytes.ReplaceAll(fc, []byte("#{the_index}"), []byte(fmt.Sprintf("%02d", songIndex)))
-	fc = bytes.ReplaceAll(fc, []byte("#{sampleId}"), []byte(projectSampleId))
+	fc = bytes.ReplaceAll(fc, []byte("#{sampleId}"), []byte(req.SampleID))
 
 	name := filepath.Base(song.Edges.Song.Filename)
 	input := filepath.Join(outputDir, "abc", name)
 	if err := os.WriteFile(input, renderableABC(abcFile, name), 0644); err != nil {
 		return fmt.Errorf("write ABC copy: %w", err)
 	}
-	if err := s.renderABC(ctx, project, outputDir, name, songIndex, fc, song.Edges.Song.Copyright); err != nil {
+	if err := s.renderABC(ctx, project, req, name, songIndex, fc, song.Edges.Song.Copyright); err != nil {
 		return err
 	}
 
@@ -623,6 +633,7 @@ func (s *projectService) getFolderPatterns(project *ent.Project) map[string]stri
 		"*_-X*_a3.pdf":          "gross",
 		"*_noten.pdf":           "noten",
 		"*_alle_Stimmen_a3.pdf": "alle_Stimmen",
+		"*_alle Stimmen_a4.pdf": "alle_Stimmen_a4",
 		"*_alle Stimmen_a3.pdf": "alle_Stimmen",
 	}
 
@@ -641,7 +652,8 @@ func (s *projectService) getFolderPatterns(project *ent.Project) map[string]stri
 // Render each song separately. F: can differ from the input filename and
 // concurrent songs may share a prefix, so a glob in the shared PDF folder
 // cannot reliably identify the outputs of this invocation.
-func (s *projectService) renderABC(ctx context.Context, project *ent.Project, outputDir, name string, songIndex int, config []byte, owner string) error {
+func (s *projectService) renderABC(ctx context.Context, project *ent.Project, req BuildProjectRequest, name string, songIndex int, config []byte, owner string) error {
+	outputDir := req.OutputDir
 	stage, err := os.MkdirTemp(outputDir, ".render-")
 	if err != nil {
 		return err
@@ -656,7 +668,7 @@ func (s *projectService) renderABC(ctx context.Context, project *ent.Project, ou
 		args = append(args, path)
 	}
 	// The TS CLI otherwise emits both A3 and segmented A4 copies.
-	args = append(args, "--format", "A3")
+	args = append(args, "--format", req.Format)
 	stdout, stderr, err := zupfnoter.Run(ctx, args...)
 	if err != nil {
 		return renderError(name, stdout, stderr, err)

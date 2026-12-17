@@ -66,6 +66,19 @@
           </p>
         </div>
 
+        <div>
+          <label for="build-format" class="block text-sm font-medium mb-1">Print format</label>
+          <USelect
+            id="build-format"
+            v-model="buildConfig.format"
+            class="w-full"
+            :items="formatOptions"
+          />
+          <p class="mt-1 text-xs text-muted">
+            Applies to songs and the ABC table of contents. A4 splits each sheet across pages.
+          </p>
+        </div>
+
         <!-- Sample ID -->
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1"> Sample ID (optional) </label>
@@ -90,6 +103,7 @@
             <strong>Priority Filter:</strong>
             {{ getPriorityDescription(buildConfig.priority_threshold) }}
           </p>
+          <p><strong>Print format:</strong> {{ buildConfig.format?.replace('-', ' + ') }}</p>
           <p v-if="buildConfig.abc_file_dir">
             <strong>ABC Files:</strong> {{ buildConfig.abc_file_dir }}
           </p>
@@ -152,7 +166,7 @@ import USelect from '@nuxt/ui/components/Select.vue'
 import { buildPriorityOptions } from '@/components/songOptions'
 import { ref, onMounted } from 'vue'
 import { projectBuildApi, projectApi } from '@/services/api'
-import type { BuildProjectRequest, BuildResultResponse } from '@/types/api'
+import type { BuildFormat, BuildProjectRequest, BuildResultResponse } from '@/types/api'
 
 const toast = useToast()
 
@@ -169,7 +183,14 @@ const emit = defineEmits<{
 // State
 const isStarting = ref(false)
 const isLoadingDefaults = ref(false)
+const formatOptions = [
+  { label: 'A3', value: 'A3' },
+  { label: 'A4', value: 'A4' },
+  { label: 'A3 + A4', value: 'A3-A4' },
+] satisfies { label: string; value: BuildFormat }[]
+
 const buildConfig = ref<BuildProjectRequest>({
+  format: 'A3',
   output_dir: '',
   abc_file_dir: '',
   priority_threshold: 4,
@@ -181,7 +202,7 @@ const startBuild = async () => {
   isStarting.value = true
   try {
     // Clean up empty values
-    const config: BuildProjectRequest = {}
+    const config: BuildProjectRequest = { format: buildConfig.value.format }
     if (buildConfig.value.output_dir?.trim()) {
       config.output_dir = buildConfig.value.output_dir.trim()
     }
@@ -215,6 +236,7 @@ const loadDefaults = async () => {
   try {
     const defaults = await projectBuildApi.getDefaults(props.projectId)
     buildConfig.value = {
+      format: defaults.format || 'A3',
       output_dir: defaults.output_dir || '',
       abc_file_dir: defaults.abc_file_dir || '',
       priority_threshold: defaults.priority_threshold || 4,

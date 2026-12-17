@@ -185,6 +185,7 @@ func (h *ProjectHandler) BuildProject(c *gin.Context) {
 
 	// Convert to core request
 	coreReq := core.BuildProjectRequest{
+		Format:    req.Format,
 		ProjectID: projectID,
 	}
 	if req.OutputDir != nil {
@@ -417,6 +418,7 @@ func (h *ProjectHandler) GetBuildDefaults(c *gin.Context) {
 	}
 
 	defaults := models.BuildDefaultsResponse{
+		Format:            core.DefaultBuildFormat,
 		OutputDir:         project.ShortName,
 		AbcFileDir:        "",
 		PriorityThreshold: 4,
