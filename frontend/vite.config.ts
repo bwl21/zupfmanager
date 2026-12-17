@@ -32,12 +32,6 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
-      // Proxy health check
-      '/health': {
-        target: 'http://localhost:8080',
-        changeOrigin: true,
-        secure: false,
-      },
       // Proxy Swagger UI
       '/swagger': {
         target: 'http://localhost:8080',

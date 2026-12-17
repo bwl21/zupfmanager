@@ -26,6 +26,7 @@ import (
 const (
 	DefaultBuildFormat    = "A3"
 	zupfnoterConfigString = "%%%%zupfnoter.config"
+	zupfnoterTOCTimeout   = 2 * time.Minute
 )
 
 // ProgressCallback is a function type for progress updates
@@ -123,7 +124,8 @@ func (s *projectService) buildProject(ctx context.Context, req BuildProjectReque
 		}
 	}
 
-	eg, ctx := errgroup.WithContext(ctx)
+	buildCtx := ctx
+	eg, songCtx := errgroup.WithContext(ctx)
 	eg.SetLimit(5)
 
 	projectSongs := project.Edges.ProjectSongs
@@ -151,7 +153,7 @@ func (s *projectService) buildProject(ctx context.Context, req BuildProjectReque
 		song := song
 		songIndex := id
 		eg.Go(func() error {
-			err := s.buildSong(ctx, req, songIndex+1, song, project)
+			err := s.buildSong(songCtx, req, songIndex+1, song, project)
 			if err == nil {
 				progressMu.Lock()
 				defer progressMu.Unlock()
@@ -169,13 +171,13 @@ func (s *projectService) buildProject(ctx context.Context, req BuildProjectReque
 	}
 
 	updateProgress(80, "Creating table of contents")
-	if err := s.createToc(context.Background(), project, projectSongs, req); err != nil {
+	if err := s.createToc(buildCtx, project, projectSongs, req); err != nil {
 		return fmt.Errorf("failed to create table of contents: %w", err)
 	}
 
 	updateProgress(82, "Creating HTML table of contents")
 	slog.Info("Starting HTML table of contents creation", "project", project.ShortName, "songs", len(projectSongs))
-	if err := s.createHTMLToc(context.Background(), project, projectSongs, outputDir); err != nil {
+	if err := s.createHTMLToc(buildCtx, project, projectSongs, outputDir); err != nil {
 		slog.Error("Failed to create HTML table of contents", "error", err)
 		return fmt.Errorf("failed to create HTML table of contents: %w", err)
 	}
@@ -241,7 +243,9 @@ func (s *projectService) createToc(ctx context.Context, project *ent.Project, pr
 		return fmt.Errorf("failed to write toc file: %w", err)
 	}
 
-	return s.renderABC(ctx, project, req, tocSongFilename, 0, nil, "")
+	tocCtx, cancel := context.WithTimeout(ctx, zupfnoterTOCTimeout)
+	defer cancel()
+	return s.renderABC(tocCtx, project, req, tocSongFilename, 0, nil, "")
 }
 
 func (s *projectService) createHTMLToc(ctx context.Context, project *ent.Project, projectSongs []*ent.ProjectSong, outputDir string) error {

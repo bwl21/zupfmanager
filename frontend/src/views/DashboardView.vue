@@ -30,7 +30,7 @@
     <div class="grid gap-6 md:grid-cols-2">
       <UCard v-for="group in groups" :key="group.to" :ui="{ body: 'p-0 sm:p-0' }">
         <template #header>
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-6">
             <UIcon :name="group.icon" class="size-5 text-primary" />
             <h2 class="text-lg font-semibold text-highlighted">{{ group.label }}</h2>
             <UBadge color="neutral" variant="subtle">{{ group.count ?? '–' }}</UBadge>
@@ -52,7 +52,7 @@
           <li v-for="item in group.items" :key="item.id">
             <ULink
               :to="group.to + '/' + item.id"
-              class="flex items-center gap-3 px-6 py-3 hover:bg-muted"
+              class="flex items-center gap-6 px-6 py-3 hover:bg-muted"
             >
               <UIcon :name="group.icon" class="shrink-0 size-5 text-muted" />
               <span class="min-w-0">
@@ -87,7 +87,7 @@
       </UCard>
     </div>
 
-    <div class="flex flex-wrap items-center gap-3 text-sm text-muted">
+    <div class="flex flex-wrap items-center gap-6 text-sm text-muted">
       <UBadge
         :color="isLoadingHealth ? 'neutral' : online ? 'success' : 'error'"
         variant="subtle"

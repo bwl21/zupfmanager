@@ -3,7 +3,17 @@
     <!-- Header with Add Song Button -->
     <div class="flex flex-wrap gap-2 justify-between items-center">
       <h3 class="text-lg font-medium text-highlighted">Songs in Project</h3>
-      <UButton icon="i-lucide-plus" @click="showAddSongModal = true">Add Song</UButton>
+      <div class="flex flex-wrap gap-2">
+        <UButton
+          icon="i-lucide-file-text"
+          color="neutral"
+          variant="outline"
+          :disabled="!sortedProjectSongs.length"
+          @click="exportPDF"
+          >Export PDF</UButton
+        >
+        <UButton icon="i-lucide-plus" @click="showAddSongModal = true">Add Song</UButton>
+      </div>
     </div>
 
     <!-- Loading State -->
@@ -32,11 +42,50 @@
           icon="i-lucide-search"
           class="flex-1 min-w-44"
         />
-        <USelect
-          v-model="difficultyFilter"
-          aria-label="Filter difficulty"
-          :items="['All difficulties', ...levels]"
+        <UInput
+          v-model="copyrightFilter"
+          type="search"
+          aria-label="Filter copyright"
+          placeholder="Copyright"
+          class="min-w-32 flex-1"
         />
+        <USelect
+          v-model="priorityFilters"
+          multiple
+          aria-label="Filter priority"
+          placeholder="All priorities"
+          :items="[1, 2, 3, 4]"
+          class="w-36"
+        />
+        <USelect
+          v-model="genreFilters"
+          multiple
+          aria-label="Filter genre"
+          placeholder="All genres"
+          :items="genres"
+          class="w-36"
+        />
+        <USelect
+          v-model="difficultyFilters"
+          multiple
+          aria-label="Filter difficulty"
+          placeholder="All difficulties"
+          :items="levels"
+          class="w-40"
+        />
+        <UButton
+          v-if="
+            priorityFilters.length ||
+            genreFilters.length ||
+            difficultyFilters.length ||
+            filterText ||
+            copyrightFilter
+          "
+          variant="ghost"
+          color="neutral"
+          @click="clearFilters"
+          >Clear filters</UButton
+        >
         <span class="text-muted text-sm"
           >{{ sortedProjectSongs.length }} of {{ projectSongs.length }} songs</span
         >
@@ -114,6 +163,9 @@
                   :song="projectSong.song"
                   @saved="projectSong.song.genre = $event"
                 />
+              </td>
+              <td class="p-3">
+                {{ projectSong.song?.copyright || '–' }}
               </td>
               <td class="p-3">
                 <USelect
@@ -243,9 +295,19 @@ const showPreviewModal = ref(false)
 const editingProjectSong = ref<ProjectSongResponse | null>(null)
 const previewingSong = ref<ProjectSongResponse | null>(null)
 
-const columns = ['title', 'genre', 'difficulty', 'priority'] as const
+const columns = ['title', 'genre', 'copyright', 'difficulty', 'priority'] as const
 const levels = ['easy', 'medium', 'hard', 'expert']
-const difficultyFilter = ref('All difficulties')
+const difficultyFilters = ref<string[]>([])
+const genreFilters = ref<string[]>([])
+const priorityFilters = ref<number[]>([])
+const copyrightFilter = ref('')
+function clearFilters() {
+  priorityFilters.value = []
+  difficultyFilters.value = []
+  genreFilters.value = []
+  copyrightFilter.value = ''
+  filterText.value = ''
+}
 const filterText = ref('')
 const genres = computed(() => genreOptions(projectSongs.value.map((p) => p.song)))
 const sortedProjectSongs = computed(() => {
@@ -253,8 +315,12 @@ const sortedProjectSongs = computed(() => {
   return projectSongs.value
     .filter(
       (p) =>
-        (difficultyFilter.value === 'All difficulties' ||
-          p.difficulty === difficultyFilter.value) &&
+        (!difficultyFilters.value.length || difficultyFilters.value.includes(p.difficulty)) &&
+        (!priorityFilters.value.length || priorityFilters.value.includes(p.priority)) &&
+        (!genreFilters.value.length || genreFilters.value.includes(p.song?.genre || '')) &&
+        (p.song?.copyright || '')
+          .toLowerCase()
+          .includes(copyrightFilter.value.trim().toLowerCase()) &&
         [p.song?.title, p.song?.filename].some((v) => (v || '').toLowerCase().includes(q)),
     )
     .sort((a, b) => {
@@ -268,6 +334,32 @@ const sortedProjectSongs = computed(() => {
       )
     })
 })
+async function exportPDF() {
+  const tab = window.open('about:blank', '_pdf')
+  if (!tab) {
+    toast.add({ title: 'Allow pop-ups to open the PDF', color: 'warning' })
+    return
+  }
+  const filters = [
+    filterText.value,
+    copyrightFilter.value && 'Copyright: ' + copyrightFilter.value,
+    priorityFilters.value.length && 'Priority: ' + priorityFilters.value.join(', '),
+    genreFilters.value.length && 'Genre: ' + genreFilters.value.join(', '),
+    difficultyFilters.value.length && 'Difficulty: ' + difficultyFilters.value.join(', '),
+  ]
+    .filter(Boolean)
+    .join(' | ')
+  const rows = sortedProjectSongs.value
+  try {
+    const { songListPdf } = await import('./songListPdf')
+    const url = URL.createObjectURL(songListPdf(project.value?.title || 'Project', filters, rows))
+    tab.location.href = url
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+  } catch {
+    tab.close()
+    toast.add({ title: 'Could not export the song list', color: 'error' })
+  }
+}
 // Helper functions
 const getOtherProjects = (projects?: Array<{ id: number; title: string; short_name: string }>) => {
   if (!projects) return []

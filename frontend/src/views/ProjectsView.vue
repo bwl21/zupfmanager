@@ -9,10 +9,21 @@
       <UButton icon="i-lucide-plus" @click="showCreateModal = true"> Create Project </UButton>
     </div>
 
+    <UInput
+      v-model="projectFilterText"
+      icon="i-lucide-search"
+      type="search"
+      class="w-full"
+      aria-label="Filter projects"
+      placeholder="Filter by title or short name"
+    />
     <!-- Projects Grid -->
-    <div v-if="data?.projects.length" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div
+      v-if="filteredProjects.length"
+      class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+    >
       <UCard
-        v-for="project in data.projects"
+        v-for="project in filteredProjects"
         :key="project.id"
         class="hover:shadow-md transition-shadow cursor-pointer"
         @click="$router.push(`/projects/${project.id}`)"
@@ -53,6 +64,7 @@
       </UCard>
     </div>
 
+    <p v-else-if="data?.projects.length" class="text-muted">No projects match this filter.</p>
     <!-- Empty State -->
     <div v-else-if="!isLoading && !error" class="text-center py-12">
       <UIcon name="i-lucide-folder" class="mx-auto h-12 w-12 text-gray-400 block shrink-0" />
@@ -185,7 +197,7 @@ import UCheckbox from '@nuxt/ui/components/Checkbox.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import UModal from '@nuxt/ui/components/Modal.vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import { projectApi } from '@/services/api'
 import type { ProjectResponse, CreateProjectRequest, UpdateProjectRequest } from '@/types/api'
@@ -199,6 +211,14 @@ const queryClient = useQueryClient()
 const { data, isLoading, error } = useQuery({
   queryKey: ['projects'],
   queryFn: projectApi.list,
+})
+
+const projectFilterText = ref('')
+const filteredProjects = computed(() => {
+  const q = projectFilterText.value.trim().toLowerCase()
+  return (data.value?.projects || []).filter((p) =>
+    [p.title, p.short_name].some((value) => value.toLowerCase().includes(q)),
+  )
 })
 
 // Modal state

@@ -44,7 +44,8 @@ help:
 	@echo "  make test-bench           - Run benchmarks"
 	@echo ""
 	@echo "Development:"
-	@echo "  make dev                  - Start development server"
+	@echo "  make dev                  - Start backend API server only"
+	@echo "  make dev-hot              - Start with hot reload (frontend + backend)"
 	@echo "  make completion           - Build shell completions"
 	@echo "  make clean                - Clean build artifacts"
 	@echo "  make help                 - Show this help message"
@@ -184,10 +185,22 @@ clean:
 	@rm -rf pkg/api/frontend/
 	@echo "Clean complete."
 
-# Development server
+# Development server (backend only)
 dev:
-	@echo "Starting development server..."
-	@go run . api --port 8080 --frontend frontend/dist
+	@echo "Starting development server (backend)..."
+	@go run . api --port 8080
+
+# Development server with hot reload (frontend + backend)
+dev-hot:
+	@echo "Starting development environment with hot reload..."
+	@echo "Frontend: http://localhost:5173 (Vite dev server with hot reload)"
+	@echo "Backend API: http://localhost:8080"
+	@echo "Health check: http://localhost:8080/api/health"
+	@echo ""
+	@echo "Starting backend and frontend..."
+	@trap 'kill %1 %2' EXIT; \
+	go run . api --port 8080 & \
+	cd frontend && npm run dev
 
 # Testing targets
 test:
@@ -214,7 +227,7 @@ test-bench:
 	@go test -v -bench=. ./...
 
 # Phony targets
-.PHONY: all build build-external build-backend frontend frontend-deps frontend-copy frontend-embed build-embedded build-linux build-macos-amd64 build-macos-arm64 build-macos build-windows build-all package-linux package-macos-amd64 package-macos-arm64 package-windows package-all clean dev completion test test-coverage test-integration test-race test-bench help
+.PHONY: all build build-external build-backend frontend frontend-deps frontend-copy frontend-embed build-embedded build-linux build-macos-amd64 build-macos-arm64 build-macos build-windows build-all package-linux package-macos-amd64 package-macos-arm64 package-windows package-all clean dev dev-hot completion test test-coverage test-integration test-race test-bench help
 
 # Prepare frontend for embedding
 frontend-embed: frontend
