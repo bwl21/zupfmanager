@@ -4,6 +4,11 @@ This directory contains documentation for the Zupfmanager project.
 
 ## Documentation Files
 
+### Architecture and integration
+- [ADR 0001 – Zupfmanager im Zupfnoter-Monorepo](adr/0001-zupfmanager-monorepo.md)
+- [Codex-Prompt zur Integration](prompts/monorepo-integration.md)
+- [Eigenständiges Feature und Codex-Prompt zum Speicherdienst](features/speicherdienst.md)
+
 ### Implementation Documentation
 - **[ABC File Directory Default Implementation](20250819_194049_abc_file_dir_default_implementation.md)** - Comprehensive technical documentation of the abc_file_dir_preference feature and preview functionality enhancements
 
